@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 下のメールアドレスを、作成した共用アカウントに書き換えてください（複数なら , で区切る）
+    function staff() {
+      return request.auth != null
+        && request.auth.token.email in ['zaiko@example.com'];
+    }
+    match /items/{id}  { allow read, write: if staff(); }
+    match /moves/{id}  { allow read, write: if staff(); }
+    match /snaps/{id}  { allow read, write: if staff(); }
+    match /config/{id} { allow read, write: if staff(); }
+  }
+}
