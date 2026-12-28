@@ -10,5 +10,7 @@ service cloud.firestore {
     match /moves/{id}  { allow read, write: if staff(); }
     match /snaps/{id}  { allow read, write: if staff(); }
     match /config/{id} { allow read, write: if staff(); }
+    // 技工指示（中身は端末で暗号化済み）
+    match /lab/{id}    { allow read, write: if staff(); }
   }
 }

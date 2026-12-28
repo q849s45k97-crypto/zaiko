@@ -41,7 +41,7 @@ nav b{background:var(--bad);color:var(--bg);border-radius:20px;padding:0 6px;fon
 @media(min-width:900px){#page{display:grid;grid-template-columns:190px minmax(0,1fr);max-width:1240px;margin:auto}
 nav{position:sticky;top:var(--hh,64px);align-self:start;flex-direction:column;border:0;padding:16px 0 16px 16px;gap:4px}nav button{flex:none;justify-content:flex-start;padding:8px 14px;font-size:16px}}
 </style>
-<header><div class="top"><h1>技工所アプリ<small id="where"></small></h1><time id="clk" aria-label="現在の時刻"><b id="clkt">--:--</b><span id="clkd"></span></time><button data-a="scan">カメラ</button><button data-a="menu">設定</button></div></header>
+<header><div class="top"><h1>技工所アプリ<small id="where"></small></h1><time id="clk" aria-label="現在の時刻"><b id="clkt">--:--</b><span id="clkd"></span><span id="ver"></span></time><button data-a="scan">カメラ</button><button data-a="menu">設定</button></div></header>
 <div id="page"><nav aria-label="画面" id="nav"></nav>
 
 <style>
@@ -789,7 +789,7 @@ function sendLab(){const f=$('labf');if(f?.contentWindow)f.contentWindow.postMes
 addEventListener('message',e=>{const f=$('labf');if(!f||e.source!==f.contentWindow)return;const d=e.data||{};
  if(d.type==='lab-ready')sendLab();
  else if(d.type==='lab-save'&&typeof d.name==='string'&&typeof d.text==='string'){const n=d.name.replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,120)||'技工データ';if(!downloads)return copy(d.text);downloads.save({filename:n,data:new Blob([d.text],{type:/\.csv$/.test(n)?'text/csv':'application/json'})}).then(()=>toast('保存しました'),()=>toast('保存を完了できませんでした'))}});
-{const t=()=>{const n=new Date,p=x=>String(x).padStart(2,'0');$('clkt').textContent=p(n.getHours())+':'+p(n.getMinutes())+':'+p(n.getSeconds());$('clk2').textContent=p(n.getHours())+':'+p(n.getMinutes());$('clkd').textContent=`${n.getMonth()+1}月${n.getDate()}日（${'日月火水木金土'[n.getDay()]}）`};t();setInterval(t,1000);const h=document.querySelector('header'),fit=()=>document.documentElement.style.setProperty('--hh',h.offsetHeight+'px');fit();new ResizeObserver(fit).observe(h)}
+{const t=()=>{const n=new Date,p=x=>String(x).padStart(2,'0');$('clkt').textContent=p(n.getHours())+':'+p(n.getMinutes())+':'+p(n.getSeconds());$('clk2').textContent=p(n.getHours())+':'+p(n.getMinutes());$('clkd').textContent=`${n.getMonth()+1}月${n.getDate()}日（${'日月火水木金土'[n.getDay()]}）`};t();setInterval(t,1000);{const v=x=>{$('ver').textContent=x?'Ver '+x:''};v(ls.get('zaiko.ver'));fetch('sw.js',{cache:'no-store'}).then(r=>r.text()).then(x=>{const m=x.match(/zaiko-(\d+)/);if(m){ls.set('zaiko.ver',m[1]);v(m[1])}}).catch(()=>{})}const h=document.querySelector('header'),fit=()=>document.documentElement.style.setProperty('--hh',h.offsetHeight+'px');fit();new ResizeObserver(fit).observe(h)}
 /* ---------- 開始 ---------- */
 const where=()=>$('where').textContent=zaikoApp.cloud&&!navigator.onLine?'オフライン（表示のみ）':zaikoApp.short;where();for(const t of['online','offline','zaiko-store'])addEventListener(t,where);
 const note=t=>{$('note').textContent=t;$('note').hidden=!t};

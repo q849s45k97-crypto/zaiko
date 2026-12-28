@@ -166,6 +166,7 @@ dt{color:var(--sub)}dd{margin:0;font-weight:700}
 <input type="file" id="impFile" accept=".json,application/json,text/plain" aria-label="設定ファイル">
 <textarea id="impTxt" rows="4" aria-label="読み込む設定" placeholder="ここに設定のJSONを貼り付け"></textarea>
 <button class="add" id="impBtn">この設定を読み込む</button>
+<h2>共有と暗号化</h2><p class="hint" id="encInfo">この端末の中だけで保存しています。</p><button class="del" id="forgetKey" hidden>この端末に記憶したパスワードを消す</button>
 <h2>初期化</h2><button class="del" data-reset="1">設定を初期状態に戻す</button>
 </section>
 
@@ -254,10 +255,14 @@ const defCfg=()=>({kinds:Object.keys(DEFK).map(n=>({n,steps:DEFK[n],d:DEFD[n]||[
 if(!S.cfg)S.cfg=defCfg();
 const KO=n=>S.cfg.kinds.find(k=>k.n==n);
 var INV=null;const invLabel=i=>i.name+(i.spec?' '+i.spec:'');
-const save=()=>{try{localStorage.setItem('lab-v3',JSON.stringify(S))}catch(e){}};
+var SYNC=null;const newK=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+[...S.orders,...S.done].forEach(o=>o.k??=newK());
+const saveLocal=()=>{try{localStorage.setItem('lab-v3',JSON.stringify(S))}catch(e){}};
+const save=()=>{saveLocal();SYNC?.push()};
+const nextNo=()=>{const m=Math.max(S.seq-1,0,...S.orders.map(o=>+o.id||0),...S.done.map(o=>+o.id||0));S.seq=m+2;return m+1};
 const steps=k=>(KO(k)?.steps.length?KO(k).steps:['製作']).map(n=>({n,ok:false}));
 function dueFor(k){const[a,b]=KO(k)?.d||[2,7],d=new Date(Date.now()+(a+Math.floor(Math.random()*(b-a+1)))*D);d.setHours(r([9,10,13,15]),r([0,30]),0,0);return d.getTime()}
-function make(o){const kind=o.kind||r(S.cfg.kinds).n;return Object.assign({id:S.seq++,name:'',pid:'',kind,site:'',shade:'—',mat:'',memo:'',urg:false,st:'new',at:Date.now(),due:dueFor(kind),steps:steps(kind)},o)}
+function make(o){const kind=o.kind||r(S.cfg.kinds).n;return Object.assign({id:nextNo(),k:newK(),name:'',pid:'',kind,site:'',shade:'—',mat:'',memo:'',urg:false,st:'new',at:Date.now(),due:dueFor(kind),steps:steps(kind)},o)}
 
 const fmt=t=>new Date(t).toLocaleString('ja-JP',{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
 const md=t=>new Date(t).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',weekday:'short'});
@@ -441,6 +446,54 @@ function beep(){if(!sound||!ac)return;[880,1175].forEach((f,k)=>{const o=ac.crea
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2400)}
 setInterval(tick,30000);
 addEventListener('claude:export',e=>e.detail.setRows('main,section:not([hidden])',S.orders.map(o=>({No:o.id,状態:ST[o.st].n,技工物:o.kind,部位:o.site,シェード:o.shade,材料:o.mat,患者名:o.name,患者ID:o.pid,納期:fmt(o.due),至急:o.urg?'○':'',備考:o.memo}))));
+/* ---------- 共有（Firebase）：患者名を含む依頼は、この端末で暗号化してから保存する ----------
+   lab/<k>       … 依頼1件ずつ。中身はAES-GCM（256ビット）で暗号化し、保存先では読めない
+   config/labkey … パスワードの確認用（salt と、決まった文を暗号化したもの）。パスワード自体は送らない
+   config/lab    … 技工物・材料の設定と番号（患者情報なし）
+   親ページ（index.html）の保存先を使うので、lab.html だけで開いたときは共有しない */
+const B64={to:b=>{const a=new Uint8Array(b);let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)},from:s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const CHECK='zaiko-lab-key-ok';
+async function derive(pass,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass.normalize('NFKC')),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},true,['encrypt','decrypt'])}
+async function enc(key,obj){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj)));return{iv:B64.to(iv),ct:B64.to(ct)}}
+async function dec(key,d){return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:B64.from(d.iv)},key,B64.from(d.ct))))}
+function askKey(first,msg){return new Promise(ok=>{const d=document.createElement('div');d.className='dlg open';d.style.zIndex=20;
+ d.innerHTML=`<div><h2 style="margin-top:0">${first?'共有用の暗号化パスワードを決める':'暗号化パスワードを入力'}</h2><p style="font-size:14px;color:var(--sub)">${first?'技工指示は患者名を含むため、この端末で暗号化してから共有します。ここで決めたパスワードを、使うすべての端末で入力します。パスワードは保存先へ送られません。忘れると、共有した依頼を読めなくなります。':'共有されている技工指示を読むため、事前に決めた暗号化パスワードを入力してください。'}</p>
+ <form id="kf" style="grid-template-columns:minmax(0,1fr)"><label>パスワード（8文字以上）<input id="k1" type="password" autocomplete="off" required></label>${first?'<label>確認のためもう一度<input id="k2" type="password" autocomplete="off" required></label>':''}
+ <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px"><input id="kr" type="checkbox" checked style="width:22px;height:22px">この端末に記憶する</label><p id="ke" style="color:var(--red);margin:0;font-weight:700">${esc(msg||'')}</p><button class="go" style="--c:var(--blue)">${first?'決めて共有を始める':'開く'}</button></form></div>`;
+ document.body.append(d);$('k1').focus();
+ $('kf').onsubmit=e=>{e.preventDefault();const a=$('k1').value;if(a.length<8)return $('ke').textContent='8文字以上にしてください';if(first&&a!==$('k2').value)return $('ke').textContent='2回の入力が違います';const rm=$('kr').checked;$('ke').textContent='確認しています…';setTimeout(()=>{d.remove();ok({pass:a,remember:rm})},30)}})}
+async function startSync(){
+ if(parent===window)return;let db=null;try{db=await parent.claude?.use?.('db')}catch(e){}if(!db||!parent.zaikoApp?.cloud)return;
+ const info=t=>{$('encInfo').textContent=t};
+ try{
+  let snap=await db.doc('config/labkey').get(),kd=snap.data(),key=null,msg='';
+  if(!kd&&snap.metadata?.fromCache){info('通信できないため、共有は次に開いたときに始めます。');return}
+  const st=(()=>{try{return JSON.parse(localStorage.getItem('lab-key')||'null')}catch(e){return null}})();
+  const ok=async k=>{try{return await dec(k,kd.check)===CHECK}catch(e){return false}};
+  if(kd&&st?.salt===kd.salt)try{key=await crypto.subtle.importKey('raw',B64.from(st.raw),'AES-GCM',true,['encrypt','decrypt']);if(!await ok(key))key=null}catch(e){key=null}
+  while(!key){const a=await askKey(!kd,msg);
+   if(!kd){const again=(await db.doc('config/labkey').get()).data();if(again){kd=again;msg='ほかの端末で先にパスワードが決められました。そのパスワードを入力してください。';continue}
+    const s=crypto.getRandomValues(new Uint8Array(16)),k=await derive(a.pass,s),nd={v:1,salt:B64.to(s),check:await enc(k,CHECK),at:new Date().toISOString()};await db.doc('config/labkey').set(nd);kd=nd;key=k}
+   else{const k=await derive(a.pass,B64.from(kd.salt));if(await ok(k))key=k;else{msg='パスワードが違います';continue}}
+   if(a.remember)try{localStorage.setItem('lab-key',JSON.stringify({salt:kd.salt,raw:B64.to(await crypto.subtle.exportKey('raw',key))}))}catch(e){}}
+  const sent=new Map,all=()=>[...S.orders.map(o=>['orders',o]),...S.done.map(o=>['done',o])];let cfgSent='',busy=false,more=false,ready=false,chain=Promise.resolve();
+  SYNC={async push(){if(!ready)return;if(busy){more=true;return}busy=true;try{do{more=false;let add=false;
+    for(const[l,o]of all()){if(!o.k){o.k=newK();add=true}const t=JSON.stringify([l,o]);if(sent.get(o.k)===t)continue;await db.doc('lab/'+o.k).set({v:1,...await enc(key,{l,o}),at:new Date().toISOString()});sent.set(o.k,t)}
+    const keep=new Set(all().map(([,o])=>o.k));for(const k of[...sent.keys()])if(!keep.has(k)){await db.doc('lab/'+k).delete();sent.delete(k)}
+    const c=JSON.stringify({cfg:S.cfg,seq:S.seq});if(c!==cfgSent){await db.doc('config/lab').set(JSON.parse(c));cfgSent=c}if(add)saveLocal()}while(more)}
+   catch(e){toast(e?.say||'共有へ送れませんでした。つながると自動で送ります');setTimeout(()=>SYNC.push(),15000)}finally{busy=false}}};
+  db.doc('config/lab').onSnapshot(s=>{const d=s.data();if(!d?.cfg?.kinds)return;const c=JSON.stringify({cfg:d.cfg,seq:d.seq});if(c===cfgSent)return;cfgSent=c;S.cfg=d.cfg;S.seq=Math.max(S.seq,+d.seq||1);saveLocal();fillOpts();if(page=='admin')renderAdmin();else render()},()=>{});
+  const apply=async q=>{let n=0,bad=0;for(const c of q.docChanges()){const id=c.doc.id;
+    if(c.type==='removed'){if(!sent.has(id))continue;S.orders=S.orders.filter(o=>o.k!==id);S.done=S.done.filter(o=>o.k!==id);sent.delete(id);n++;continue}
+    let v;try{v=await dec(key,c.doc.data())}catch(e){bad++;continue}if(!v?.o||!['orders','done'].includes(v.l))continue;
+    const t=JSON.stringify([v.l,v.o]);if(sent.get(id)===t)continue;S.orders=S.orders.filter(o=>o.k!==id);S.done=S.done.filter(o=>o.k!==id);S[v.l].push({...v.o,k:id});sent.set(id,t);n++}
+   if(n){S.done.sort((a,b)=>(b.end||0)-(a.end||0));saveLocal();render()}
+   if(bad)toast(`${bad}件の依頼を読めませんでした（別のパスワードで暗号化されています）`);
+   if(!ready&&!q.metadata?.fromCache){ready=true;SYNC.push();info('依頼を暗号化して、ログインした全端末で共有しています。患者名などの中身は、パスワードを知っている端末でしか読めません。');$('forgetKey').hidden=!localStorage.getItem('lab-key');toast('🔒 暗号化して共有中')}};
+  db.collection('lab').onSnapshot(q=>{chain=chain.then(()=>apply(q)).catch(e=>console.warn(e))},e=>toast(e?.say||'共有の読み込みに失敗しました'));
+ }catch(e){console.warn(e);info('共有を始められませんでした：'+(e?.say||'通信を確認してください')+'（この端末の中には保存されています）');toast('共有に接続できません')}}
+$('forgetKey').onclick=e=>{const b=e.target;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='本当に消す（次に開くとき入力が必要）';return}try{localStorage.removeItem('lab-key')}catch(x){}b.hidden=true;toast('記憶したパスワードを消しました')};
+startSync();
 route();
 }
 </script>
