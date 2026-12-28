@@ -272,9 +272,9 @@ function drawSel(){const on=!!sel&&view==='stock';$('selbar').hidden=!on;$('selb
  for(const id of sel)if(!find(id))sel.delete(id);const all=shown.length&&shown.every(i=>sel.has(i.id)),out=sel.size-shown.filter(i=>sel.has(i.id)).length;
  $('seln').textContent=sel.size+'件を選択中'+(out?`（表示外 ${out}件）`:'');$('sela').textContent=all?'表示中を外す':`表示中の${shown.length}件を選ぶ`;$('sela').disabled=!shown.length;$('selgo').disabled=!sel.size}
 const V={
-home(){if(!items.length)return empty('材料を登録して始めます','<p>箱のバーコードを読むか、よく使う材料をまとめて選びます。</p><div class="acts"><button class="pri" data-a="scan">カメラで読む</button><button data-a="tmpl">ひな形から登録</button><button data-a="new">1つずつ登録</button><button data-a="samples">見本5件で試す</button></div>');
+home(){const loc=locN?`<div class="note">この端末の中に、共有されていない材料が${locN}件あります。設定から移せます。</div>`:'';if(!items.length)return loc+empty('材料を登録して始めます','<p>箱のバーコードを読むか、よく使う材料をまとめて選びます。</p><div class="acts"><button class="pri" data-a="scan">カメラで読む</button><button data-a="tmpl">ひな形から登録</button><button data-a="new">1つずつ登録</button><button data-a="samples">見本5件で試す</button></div>');
  const lo=items.filter(needOrd),ex=soonA(),od=items.filter(i=>i.ordered),todo=[...ex.filter(x=>left(x.l.exp)<=0).map(x=>({i:x.i,t:expTxt(x.l.exp)})),...lo.map(i=>({i,t:'残り '+total(i)+i.unit+'／発注点 '+num(i.min)}))].slice(0,4),d=new Date;
- return`<div class="hero"><h2>${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）</h2><div class="two"><button data-a="gowork" data-v="out">${useW()}<small>${boxy()?'箱を開けた':'材料を使った'}</small></button><button data-a="gowork" data-v="in">入庫<small>箱が届いた</small></button></div><button data-a="scan">カメラで調べる</button></div>
+ return loc+`<div class="hero"><h2>${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）</h2><div class="two"><button data-a="gowork" data-v="out">${useW()}<small>${boxy()?'箱を開けた':'材料を使った'}</small></button><button data-a="gowork" data-v="in">入庫<small>箱が届いた</small></button></div><button data-a="scan">カメラで調べる</button></div>
  <div class="figs">${[[lo.length,'発注が必要'],[ex.length,'期限が近い'],[od.length,'納品待ち']].map(([n,t],k)=>`<button data-a="go" data-v="order" data-k="fg${k}"><b class="${n&&k<2?'bad':''}">${n}</b>${t}</button>`).join('')}</div>
  ${todo.length?`<h2>先に見るもの</h2>${todo.map(x=>`<div class="row" style="grid-template-columns:26px minmax(0,1fr)">${tab(x.i)}<div>${nm(x.i,esc(x.t))}</div></div>`).join('')}`:''}
  <div class="tiles">${[['go','stock','在庫を見る'],['new','','材料を登録'],['gocount','take','棚卸し'],['gocount','list','リスト照合'],['golog','stat','使用量の集計'],['golog','buy','発注額の集計'],['golog','sugg','発注点の提案']].map(([a,v,t])=>`<button data-a="${a}" data-v="${v}">${t}</button>`).join('')}</div>
@@ -529,7 +529,7 @@ menu(){show('menu',{},'設定',`<div class="g">${fld('by','担当者名（この
  <h3>保存とバックアップ</h3><div class="info">保存先：${esc(zaikoApp.label)}<br>自動の控え：${Object.keys(snapIdx.days).length?Object.keys(snapIdx.days).length+'回分':'まだありません'}<br>ファイルへのバックアップ：${bkAt?ymd(new Date(bkAt)).replace(/-/g,'/'):'まだありません'}</div>
  <div class="acts">${downloads?'<button class="pri" data-a="bk">ファイルにバックアップ</button>':''}<label class="btn" for="bkf">ファイルから戻す<input class="fi" id="bkf" type="file" accept=".json,application/json"></label>${zaikoApp.canLogout?'<button data-a="logout">ログアウト</button>':''}</div>
  ${Object.keys(snapIdx.days).length?`<div class="tools" style="align-items:end"><label class="f" for="snd2">控えの日の在庫に戻す<select id="snd2">${Object.keys(snapIdx.days).sort((a,b)=>snapIdx.days[b].at.localeCompare(snapIdx.days[a].at)).map(d=>`<option value="${esc(d)}">${esc(snapName(d))}（${num(snapIdx.days[d].count)}材料）</option>`).join('')}</select></label><button class="del" data-a="snapback">戻す</button></div><p class="sub">控えは、使った日の最初の在庫と、一括編集や復元の直前の在庫です。戻しても、そのあとに登録した材料と履歴は消えません。</p>`:''}
- <h3>データの出し入れ</h3><div class="acts"><button data-a="tmpl">ひな形から登録</button></div><div class="acts">${downloads?'<button data-a="csv">CSVで書き出す</button>':''}<label class="btn" for="imp">CSVを取り込む<input class="fi" id="imp" type="file" accept=".csv,text/csv"></label><button data-a="copyhead">取込用の見出しをコピー</button></div>
+ ${locN?`<div class="note">この端末の中に、共有されていない材料が${locN}件あります。<br><button data-a="pull" style="margin-top:8px">共有の在庫に移す</button></div>`:''}<h3>データの出し入れ</h3><div class="acts"><button data-a="tmpl">ひな形から登録</button></div><div class="acts">${downloads?'<button data-a="csv">CSVで書き出す</button>':''}<label class="btn" for="imp">CSVを取り込む<input class="fi" id="imp" type="file" accept=".csv,text/csv"></label><button data-a="copyhead">取込用の見出しをコピー</button></div>
  <p class="sub">取り込みは新しい材料だけを追加します。品名・規格・メーカーが同じ材料は変更しません。</p>
  <div class="acts">${items.some(i=>i.sample)?'<button class="del" data-a="unsample">見本を消す</button>':''}<button class="del" data-a="oldlog">1年より前の履歴を消す</button></div>`)}};
 
@@ -629,6 +629,9 @@ async function restoreSnap(day){need();const v=snapIdx.days[day];if(!v)throw{say
  for(let k=0;k<v.n;k++){const d=(await db.doc('snaps/'+day+'_'+k).get()).data();if(!d?.items)throw{say:'この控えは一部が欠けているため、戻せません。別の日を選んでください。'};Object.assign(all,d.items)}
  await takeSnap(point());let n=0;const T=Object.keys(all).length;for(const id in all){$('err').textContent=`戻しています ${++n} / ${T}`;await again(()=>db.doc('items/'+id).set(all[id]))}
  await noteLog('在庫を '+day+' の控えに戻しました');return T}
+let locN=0,locBusy=false;
+async function checkLocal(){if(!zaikoApp.cloud||locBusy)return;locBusy=true;try{const o=await zaikoApp.local();locN=Object.keys(o.items).filter(id=>!find(id)&&!o.items[id].sample).length;if(ls.get('zaiko.moved'))locN=0;if(locN)draw()}catch(e){console.warn(e)}}
+async function pullLocal(){need();const o=await zaikoApp.local();let n=0;const L=Object.entries(o.items).filter(([id,d])=>!d.sample&&!find(id)),ids=new Set(L.map(x=>x[0]));if(items.length)await takeSnap(point());for(const[id,d]of L){if($('err'))$('err').textContent='移しています '+(++n)+' / '+L.length;await again(()=>db.doc('items/'+id).set(d))}for(const[id,m]of Object.entries(o.moves))if(ids.has(m.itemId))await again(()=>db.doc('moves/'+id).set(m));ls.set('zaiko.moved','1');locN=0;return L.length}
 async function backup(){need();const o={app:'zaiko',v:1,at:new Date().toISOString(),items:await allItems(),moves:{},config:{}};let last='\uffff';
  for(;;){const q=await db.collection('moves').where('at','<',last).orderBy('at','desc').limit(1000).get();let add=0;for(const d of q.docs)if(!o.moves[d.id]){o.moves[d.id]=d.data();add++;if(d.data().at<last)last=d.data().at}if(q.docs.length<1000||!add)break}
  for(const k of['main','check']){const d=(await db.doc('config/'+k).get()).data();if(d)o.config[k]=d}
@@ -664,6 +667,7 @@ let advD=null;const keepAdv=()=>{if(sheet?.k==='adv')advD=vals()};
 const mstVals=()=>sheet.a.rows=sheet.a.rows.map((r,k)=>({...r,n:val('mn'+k)}));
 const catVals=()=>sheet.a.rows=sheet.a.rows.map((r,k)=>({...r,n:r.o==='その他'?'その他':val('cn'+k),c:val('cc'+k),u:val('cu'+k)}));
 const A={
+ pull:(d,e)=>run(async()=>{const n=await pullLocal();close();toast(n+'材料を移しました')},e),
  selmode(){sel=sel?null:new Set;draw()},selall(){const all=shown.every(i=>sel.has(i.id));shown.forEach(i=>sel[all?'delete':'add'](i.id));draw()},bulk(){if(sel?.size)S.bulk()},
  dobulk:(d,e)=>run(async()=>{need();const ids=sheet.a.ids,on=Object.keys(BF).filter(f=>$('k_'+f).checked);if(!on.length)throw{say:'変える項目にチェックを付けてください。'};const v={};
   for(const f of on){if(['min','target','price'].includes(f)){const t=val('b_'+f).normalize('NFKC').replace(/,/g,'');if(t&&!/^\d+(\.\d+)?$/.test(t))throw{say:BF[f]+'は0以上の数で入れてください。'};v[f]=num(t)}else if(f!=='memo')v[f]=f==='cat'?val('b_cat'):pv('b_'+f)}
@@ -772,7 +776,7 @@ async function start(s){
  const t=setTimeout(()=>note('通信に時間がかかっています。表示が古い場合があります。'),10000);
  const dead=e=>{clearTimeout(t);loaded=false;note(e?.say||'接続が切れました。アプリを開き直してください。')};
  db.collection('items').onSnapshot(q=>{rawI=q.docs.map(d=>({...d.data(),id:d.id}));remap();
-  if(!q.metadata.fromCache){loaded=true;clearTimeout(t);note('')}draw();restore();if(!q.metadata.fromCache)autoSnap()},dead);
+  if(!q.metadata.fromCache){loaded=true;clearTimeout(t);note('')}draw();restore();if(!q.metadata.fromCache){autoSnap();checkLocal()}},dead);
  db.collection('moves').orderBy('at','desc').limit(300).onSnapshot(q=>{moves=q.docs.map(d=>({...d.data(),id:d.id}));if(view==='log'||view==='home')draw()},()=>{});
  db.doc('config/check').onSnapshot(d=>{chk0=d.data()||null;draw()},()=>{});
  db.doc('config/main').onSnapshot(d=>{applyCfg(d.data());if(!d.metadata?.fromCache)cfgReady=true;draw()},()=>{})}

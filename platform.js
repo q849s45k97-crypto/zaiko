@@ -28,6 +28,8 @@ const downloads = { async save({ filename, data }) {
 window.claude = { use: async k => k === 'db' ? getDB() : k === 'downloads' ? downloads : null };
 window.zaikoApp = {
   get cloud() { return !!drv?.shared; }, get label() { return drv?.label || '準備中'; }, get short() { return drv?.short || ''; }, get canLogout() { return !!drv?.logout; },
+  /* 共有の保存先に切り替える前に、この端末の中へ登録したもの */
+  async local() { if (!drv?.shared) return null; if (!window.ZAIKO_STORES.local) await addScript('store-local.js'); const db = await window.ZAIKO_STORES.local.open(), o = {}; for (const c of ['items', 'moves']) { const q = await db.collection(c).get(); o[c] = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); } return o; },
   logout: async () => { await drv?.logout?.(); location.reload(); } };
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
 })();
