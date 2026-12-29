@@ -1,4 +1,4 @@
-const V = 'zaiko-22';
+const V = 'zaiko-23';
 const SHELL = ['./', 'index.html', 'lab.html', 'platform.js', 'config.js', 'store-local.js', 'store-firebase.js', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('zaiko-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
