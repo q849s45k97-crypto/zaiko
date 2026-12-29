@@ -1,6 +1,8 @@
 /* 保存先：Firebase（Authentication と Cloud Firestore）。約束事は store-README.md */
 (() => {
 const plain = o => JSON.parse(JSON.stringify(o));
+/* 空のコレクションでも「サーバーで確認済み」の通知を受け取るため（受け取らないと読み込み中のまま止まる） */
+const MD = { includeMetadataChanges: true };
 const SAY = { 'permission-denied': 'このアカウントには権限がありません。Firebaseのルールを確認してください。', 'resource-exhausted': '今日の無料枠を使い切りました。明日になると使えます。', unavailable: '通信できません。つながる場所でもう一度お試しください。', unauthenticated: 'ログインし直してください。', 'auth/network-request-failed': '通信できません。' };
 const bad = e => e?.say ? e : { code: e?.code, say: SAY[e?.code] || '保存できませんでした。通信を確認して、もう一度お試しください。' };
 const online = () => { if (!navigator.onLine) throw { say: 'オフラインです。在庫は見られますが、記録はつながってから行ってください。' }; };
@@ -24,16 +26,14 @@ let auth, diagFn = null;
 async function cloudDB(cfg) {
   await ZAIKO.addScript('firebase-app-compat.js'); await Promise.all([ZAIKO.addScript('firebase-auth-compat.js'), ZAIKO.addScript('firebase-firestore-compat.js')]);
   const app = firebase.initializeApp(cfg); auth = app.auth(); const fs = app.firestore();
-  /* 院内のプロキシやセキュリティソフトで常時接続が止められる環境向け。つながらないときアプリが自動でオンにする */
-  let lp = false; try { lp = localStorage.getItem('zaiko.lp') === '1'; } catch {}
-  if (lp) try { fs.settings({ experimentalForceLongPolling: true, experimentalAutoDetectLongPolling: false, merge: true }); } catch (e) { console.warn(e); try { localStorage.removeItem('zaiko.lp'); } catch {} }
+  try { localStorage.removeItem('zaiko.lp'); } catch {}
   const em = window.FIREBASE_EMULATOR; if (em) { auth.useEmulator('http://' + em.auth, { disableWarnings: true }); fs.useEmulator(...em.fs); }
   await fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
   await login(auth);
   /* 送信待ちのまま画面が止まらないよう、8秒で先へ進む（つながり次第、自動で送られる） */
   const send = p => Promise.race([p.catch(e => { throw bad(e); }), new Promise(r => setTimeout(r, 8000))]);
-  const doc = r => ({ id: r.id, get: () => r.get().catch(e => { throw bad(e); }), set: async d => { if (r.parent.id !== 'moves') online(); return send(r.set(plain(d))); }, delete: async () => { online(); return send(r.delete()); }, update: async d => { online(); return send(r.set(plain(d), { merge: true })); }, onSnapshot: (a, b) => r.onSnapshot(a, e => b?.(bad(e))) });
-  const col = q => ({ doc: id => doc(id ? q.doc(id) : q.doc()), where: (...x) => col(q.where(...x)), orderBy: (...x) => col(q.orderBy(...x)), limit: n => col(q.limit(n)), get: () => q.get().catch(e => { throw bad(e); }), onSnapshot: (a, b) => q.onSnapshot(a, e => b?.(bad(e))) });
+  const doc = r => ({ id: r.id, get: () => r.get().catch(e => { throw bad(e); }), set: async d => { if (r.parent.id !== 'moves') online(); return send(r.set(plain(d))); }, delete: async () => { online(); return send(r.delete()); }, update: async d => { online(); return send(r.set(plain(d), { merge: true })); }, onSnapshot: (a, b) => r.onSnapshot(MD, a, e => b?.(bad(e))) });
+  const col = q => ({ doc: id => doc(id ? q.doc(id) : q.doc()), where: (...x) => col(q.where(...x)), orderBy: (...x) => col(q.orderBy(...x)), limit: n => col(q.limit(n)), get: () => q.get().catch(e => { throw bad(e); }), onSnapshot: (a, b) => q.onSnapshot(MD, a, e => b?.(bad(e))) });
   /* 2台が同時に同じ材料を動かしても数が狂わないよう、必ずサーバーの最新値から計算する */
   const transact = async (p, fn) => { online(); try { return await fs.runTransaction(async t => { const r = fs.doc(p), d = (await t.get(r)).data(); if (!d?.name) throw { say: 'この材料は削除されています。' }; const u = plain(fn(plain(d))); t.set(r, u, { merge: true }); return { ...d, ...u }; }); } catch (e) { throw bad(e); } };
   /* つながらないときの原因調べ。サーバーへ直接1件読みに行き、失敗の理由を返す */

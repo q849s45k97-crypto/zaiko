@@ -803,9 +803,7 @@ async function start(s){
  db=await claude.use('db');
  if(!db){note('保存先につながりません。設定（config.js）と通信を確認してください。');$('view').textContent='';return}
  const t=setTimeout(async()=>{if(loaded)return;const z=window.zaikoApp;
-  /* 常時接続が止められている環境では、1回だけ通信方式を切り替えて開き直す */
-  if(z?.cloud&&!z.longPolling&&navigator.onLine&&!sessionStorage.getItem('zaiko.lptry')){try{sessionStorage.setItem('zaiko.lptry','1');localStorage.setItem('zaiko.lp','1')}catch{}note('つながりにくいため、通信方式を切り替えて開き直します…');return setTimeout(()=>location.reload(),1500)}
-  note('通信に時間がかかっています。原因を調べています…');const r=await z?.diag?.().catch(()=>'');if(!loaded)note(r?'つながりません。'+r:'サーバーには届いていますが、在庫の受信が終わりません。院内のネットワーク（プロキシ・セキュリティソフト）で通信が止められている可能性があります。'+(z?.longPolling?'（切り替え済みの通信方式でもつながりません）':''))},10000);
+  note('通信に時間がかかっています。原因を調べています…');const r=await z?.diag?.().catch(()=>'');if(!loaded)note(r?'つながりません。'+r:'サーバーには届いていますが、在庫の受信が終わりません。院内のネットワーク（プロキシ・セキュリティソフト）で通信が止められている可能性があります。')},10000);
  const dead=e=>{clearTimeout(t);loaded=false;note(e?.say||'接続が切れました。アプリを開き直してください。')};
  db.collection('items').onSnapshot(q=>{rawI=q.docs.map(d=>({...d.data(),id:d.id}));remap();
   if(!q.metadata.fromCache){loaded=true;clearTimeout(t);note('')}draw();restore();if(!q.metadata.fromCache){autoSnap();checkLocal()}},dead);
