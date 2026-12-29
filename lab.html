@@ -24,7 +24,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .emb #q{border:1px solid var(--line);background:var(--bg);color:var(--ink)}.emb .note{display:none}
 .use{margin:8px 0;padding:8px;border:1px dashed var(--line);border-radius:10px;font-size:14px}.use b{display:block;margin-bottom:4px}
 .uchip{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 4px 2px 10px;margin:0 4px 4px 0}.uchip button{min-height:32px;width:32px;padding:0;background:none;color:var(--red)}
-.uadd span{align-self:center}.uadd{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.uadd select{flex:1 1 180px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.uadd input{width:72px;height:40px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--bg);color:var(--ink)}.uadd button{min-height:40px;background:var(--blue);color:#fff;font-weight:700}
+.ubc{display:flex;gap:6px;margin-top:6px}.ubc button{min-height:44px;flex:1;background:var(--line);color:var(--ink);font-weight:700}.ubc [aria-pressed=true]{background:var(--grn);color:#fff}.uadd span{align-self:center}.uadd{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.uadd select{flex:1 1 180px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.uadd input{width:72px;height:40px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--bg);color:var(--ink)}.uadd button{min-height:40px;background:var(--blue);color:#fff;font-weight:700}
 .cxl{background:none;border:1px solid var(--red);color:var(--red);font-size:14px;min-height:40px}.cxl.sure{background:var(--red);color:#fff}
 .ra{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .tag.cx{background:#5b6068}
@@ -401,7 +401,7 @@ $('admin').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  else if(b.dataset.reset){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='本当に戻す';return}push();{const p=S.cfg.adminPin;S.cfg=defCfg();if(p)S.cfg.adminPin=p}cfgDone();renderAdmin();b.classList.remove('sure');b.textContent='設定を初期状態に戻す';toast('初期設定に戻しました')}});
 $('admin').addEventListener('change',e=>{const c=e.target,k=c.dataset.k;if(!k)return;const box=c.closest('[data-list]'),i=+c.closest('.ar').dataset.i;push();
  if(k=='mc'){(S.cfg.matCat??={})[S.cfg.mats[i]]=c.value;cfgDone();renderAdmin();return toast('分類を変えました')}
- if(box.dataset.list=='mats'){const v=c.value.trim();if(!v||S.cfg.mats.some((m,j)=>m==v&&j!=i)){toast('空欄・重複はできません');c.value=S.cfg.mats[i];return}const lk=S.cfg.matLink||{},o=S.cfg.mats[i];if(lk[o]){lk[v]=lk[o];delete lk[o]}const oc=ownCat(o);delete S.cfg.matCat?.[o];{const u=S.cfg.useUnit;if(u?.['m:'+o]){u['m:'+v]=u['m:'+o];delete u['m:'+o]}}if(!lk[v])(S.cfg.matCat??={})[v]=oc;S.cfg.mats[i]=v}
+ if(box.dataset.list=='mats'){const v=c.value.trim();if(!v||S.cfg.mats.some((m,j)=>m==v&&j!=i)){toast('空欄・重複はできません');c.value=S.cfg.mats[i];return}const lk=S.cfg.matLink||{},o=S.cfg.mats[i];if(o!==v&&!lk[o]&&parent!==window)parent.postMessage({type:'lab-rename',from:o,to:v},'*');if(lk[o]){lk[v]=lk[o];delete lk[o]}const oc=ownCat(o);delete S.cfg.matCat?.[o];{const u=S.cfg.useUnit;if(u?.['m:'+o]){u['m:'+v]=u['m:'+o];delete u['m:'+o]}}if(!lk[v])(S.cfg.matCat??={})[v]=oc;S.cfg.mats[i]=v}
  else{const o=S.cfg.kinds[i];
   if(k=='n'){const v=c.value.trim();if(!v||S.cfg.kinds.some((x,j)=>x.n==v&&j!=i)){toast('空欄・重複はできません');c.value=o.n;return}o.n=v}
   else if(k=='d0'||k=='d1'){o.d[k=='d0'?0:1]=Math.max(0,+c.value||0);if(o.d[0]>o.d[1])o.d=[o.d[1],o.d[0]];renderAdmin()}
@@ -484,13 +484,29 @@ function matChoices(cur){const U=useCats(),cc=String(cur||'').startsWith('cat:')
 function matDefault(){const m=KO($('f_kind').value)?.m;if(!m)return;if(m.startsWith('cat:')){const c=m.slice(4);if([...$('f_cat').options].some(o=>o.value==c)){$('f_cat').value=c;matOpts('')}return}const x=matList().find(x=>x.v==m);if(x&&$('f_cat').value&&$('f_cat').value!=x.c){$('f_cat').value=x.c;matOpts(m)}if([...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
 /* 使った材料の記録（依頼ごと）。在庫の数は変えず、記録だけを残す */
 const useTxt=o=>(o.use||[]).map(u=>`${u.name}×${u.q}${u.unit||''}`).join('、');
+var bcFor='',UC={};
 function useBox(o){const L=matList(),def=o.matId?'id:'+o.matId:L.find(x=>x.t==o.mat)?.v||'';
  return`<div class="use"><b>使った材料</b>${(o.use||[]).map((u,j)=>`<span class="uchip">${esc(u.name)} ×${esc(u.q)}${esc(u.unit||'')}<button data-udel="${j}" aria-label="${esc(u.name)}の記録を消す">×</button></span>`).join('')||'<span class="hint">まだ記録がありません</span>'}
- <div class="uadd"><select data-uitem aria-label="使った材料">${groupOpts(L,def)}</select><input data-uq type="number" min="0" step="0.1" value="1" inputmode="decimal" aria-label="数"><span data-uunit>${esc((x=>x?useUnit(x):'')(L.find(x=>x.v==def)||L[0]))}</span><button data-uadd>記録</button></div></div>`}
+ <div class="uadd"><select data-uitem aria-label="使った材料">${groupOpts(L,def)}</select><input data-uq type="number" min="0" step="0.1" value="1" inputmode="decimal" aria-label="数"><span data-uunit>${esc((x=>x?useUnit(x):'')(L.find(x=>x.v==def)||L[0]))}</span><button data-uadd>記録</button></div>
+ <div class="ubc"><button data-ubc aria-pressed="${bcFor===o.k}">${bcFor===o.k?'読み取りを終了':'バーコードで記録'}</button>${bcFor===o.k&&parent!==window?'<button data-ucam>カメラで読む</button>':''}</div>${bcFor===o.k?'<p class="hint">院内用バーコードを読むと、上の数の分だけ記録します。</p>':''}</div>`}
 $('lab').addEventListener('click',e=>{const a=e.target.closest('[data-uadd]'),d=e.target.closest('[data-udel]');if(!a&&!d)return;e.stopPropagation();const c=e.target.closest('.card'),o=S.orders.find(x=>x.id==c.dataset.id);if(!o)return;
  if(d){push();o.use.splice(+d.dataset.udel,1);save();return render()}
  const v=c.querySelector('[data-uitem]').value,q=+c.querySelector('[data-uq]').value,x=matList().find(x=>x.v==v);if(!x)return toast('材料を選んでください');if(!(q>0))return toast('数は0より大きくしてください');
- push();(o.use??=[]).push({id:x.id,name:x.t,q:Math.round(q*100)/100,unit:useUnit(x),cat:x.c,at:Date.now()});save();render();toast(`${x.t} ×${q}${useUnit(x)} を記録しました`)},true);
+ addUse(o,x,q);toast(`${x.t} ×${q}${useUnit(x)} を記録しました`)},true);
+function addUse(o,x,q,join){push();const u=useUnit(x),L=o.use??=[],h=join&&L.find(y=>y.id===x.id&&y.name===x.t&&(y.unit||'')===u);if(h)h.q=Math.round((h.q+q)*100)/100;else L.push({id:x.id,name:x.t,q:Math.round(q*100)/100,unit:u,cat:x.c,at:Date.now()});save();render();return h?h.q:q}
+/* ---------- 院内用バーコードで記録 ---------- */
+$('lab').addEventListener('click',e=>{const b=e.target.closest('[data-ubc]'),c=e.target.closest('[data-ucam]');if(c)return parent.postMessage({type:'lab-camera'},'*');if(!b)return;const o=S.orders.find(x=>x.id==b.closest('.card').dataset.id);if(!o)return;bcFor=bcFor===o.k?'':o.k;render();document.activeElement?.blur?.()});
+const uCode=c=>{c=String(c).replace(/^0(?=\d{13}$)/,'');if(!/^29\d{11}$/.test(c))return'';let n=0;for(let i=0;i<12;i++)n+=+c[i]*(i%2?3:1);return(10-n%10)%10===+c[12]?c:''};
+function onCode(raw){const c=uCode(raw),say=(m,ok)=>{toast(m);if(parent!==window)parent.postMessage({type:'lab-beep',ok:!!ok},'*')};
+ if(!c)return say('院内用バーコードではありません');const e=UC[c];if(!e)return say('この院内用バーコードは登録がありません');
+ const x=matAll().find(x=>e.id?x.id===e.id:x.v===e.name);if(!x)return say('このバーコードの材料は、今は一覧にありません');
+ const o=page=='lab'&&bcFor&&S.orders.find(o=>o.k===bcFor&&o.st!='new');if(!o)return say('先に依頼カードの「バーコードで記録」を押してください');
+ const i=[...document.querySelectorAll('#lab .card')].find(d=>d.dataset.id==o.id)?.querySelector('[data-uq]'),q=+i?.value>0?+i.value:1,t=addUse(o,x,q,true);say(`No.${o.id}：${x.t} ×${q}${useUnit(x)} を記録（計${t}${useUnit(x)}）`,true)}
+/* USB・Bluetoothのリーダー（キーボード方式）。速く続けて打たれた数字だけを拾い、入力欄に入った分は元に戻す */
+{let B='',t0=0,pv=0,el=null,v0='',tm,eat=0;const done=()=>{const r=B;B='';clearTimeout(tm);if(el&&el.isConnected){const f=el,v=v0;f.value=v;setTimeout(()=>{if(f.isConnected&&f.value!==v)f.value=v},0)}onCode(r)};
+ addEventListener('keydown',e=>{const now=e.timeStamp;if(e.ctrlKey||e.metaKey||e.altKey||/^(Shift|CapsLock)$/.test(e.key))return;if(now-pv>100){B='';t0=now;el=document.activeElement?.matches?.('input:not([type=checkbox]),select,textarea')?document.activeElement:null;v0=el?.value}
+  if(e.key==='Enter'||e.key==='Tab'){const ok=B.length>=8&&(pv-t0)/(B.length-1)<50;if(ok||now<eat){e.preventDefault();e.stopImmediatePropagation()}if(ok)done();B='';return}
+  const d=/^\d$/.test(e.key)?e.key:(e.code.match(/^(?:Digit|Numpad)(\d)$/)||[])[1];if(d==null){B='';return}pv=now;B+=d;if(!el&&B.length>2)e.preventDefault();clearTimeout(tm);tm=setTimeout(()=>{if(uCode(B)&&(pv-t0)/(B.length-1)<50){eat=performance.now()+500;done()}},130)},true)}
 $('lab').addEventListener('change',e=>{if(!e.target.matches('[data-uitem]'))return;const x=matList().find(x=>x.v==e.target.value);e.target.closest('.uadd').querySelector('[data-uunit]').textContent=x?useUnit(x):''});
 /* 在庫帳との連動（統合版で親ページから品目を受け取る） */
 const matId=()=>{const v=$('f_mat').value;return v.startsWith('id:')?v.slice(3):(S.cfg.matLink||{})[v]||''};
@@ -514,7 +530,8 @@ function groupOpts(L,cur){return catsOf(L).map(c=>`<optgroup label="${esc(c)}">$
 function matOpts(m){const L=matList(),cs=[...new Set([...useCats(),...catsOf(L)])].sort((a,b)=>catOrder(a)-catOrder(b)),cc=$('f_cat').value;$('f_cat').innerHTML='<option value="">すべての分類</option>'+cs.map(c=>`<option ${c==cc?'selected':''}>${esc(c)}</option>`).join('');
  const v=$('f_cat').value,F=v?L.filter(x=>x.c==v):L;$('f_mat').innerHTML=`<option value="">${v?'（品目は選ばない）':'（材料なし）'}</option>`+groupOpts(F,m);if([...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
 $('f_cat').onchange=()=>matOpts($('f_mat').value);
-let invK='';addEventListener('message',e=>{if(parent===window||e.source!==parent)return;const d=e.data||{};if(d.type==='zaiko-items'&&Array.isArray(d.items)){const n=JSON.stringify([d.items,d.cats]);if(n===invK)return;invK=n;if(Array.isArray(d.cats)&&d.cats.length)INVC=d.cats.map(String);INV=d.items.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string');fillOpts();if(page=='admin')renderAdmin()}});
+let invK='';addEventListener('message',e=>{if(parent===window||e.source!==parent)return;const d=e.data||{};if(d.type==='zaiko-items'&&Array.isArray(d.items)){UC=d.ucodes&&typeof d.ucodes=='object'?d.ucodes:{};const n=JSON.stringify([d.items,d.cats]);if(n===invK)return;invK=n;if(Array.isArray(d.cats)&&d.cats.length)INVC=d.cats.map(String);INV=d.items.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string');fillOpts();if(page=='admin')renderAdmin()}
+ else if(d.type==='lab-scan'&&Array.isArray(d.codes))d.codes.forEach(c=>onCode(String(c)))});
 if(parent!==window)parent.postMessage({type:'lab-ready'},'*');
 function unitBox(c,L){const u=S.cfg.useUnit||{},cu=u['c:'+c]||'',f=(k,l,v,ph)=>`<label>${l}<input data-uu="${esc(k)}" list="unitl" maxlength="8" value="${esc(v)}" placeholder="${esc(ph)}" autocomplete="off"></label>`;
  return`<div class="ub">${f('c:'+c,'使用数の単位',cu,'在庫と同じ')}${L.length?`<details data-uc="${esc(c)}" ${unitOpen.has(c)?'open':''}><summary>材料ごとに変える</summary>${L.map(x=>f('m:'+x.v,esc(x.t),u['m:'+x.v]||'',cu||x.unit||'なし')).join('')}</details>`:''}</div>`}

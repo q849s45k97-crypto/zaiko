@@ -26,7 +26,11 @@ input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px sol
 [hidden]{display:none!important}
 .fi{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;overflow:hidden}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><script>try{document.documentElement.dataset.c=localStorage.getItem("zaiko.color")||""}catch{}</script></head><body>
+</style><script>try{document.documentElement.dataset.c=localStorage.getItem("zaiko.color")||""}catch{}</script><style id="prs"></style><style>#pr{display:none}
+@media print{html,body{height:auto;background:#fff}body>*:not(#pr){display:none!important}#pr{display:block;color:#000;background:#fff;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}
+#pr.a4{display:grid;grid-template-columns:repeat(3,var(--w));gap:0}#pr.a4 .lb{outline:.2mm dashed #999;break-inside:avoid}
+.lb{width:var(--w);height:var(--h);padding:2mm 2.5mm 1.5mm;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;break-after:page}#pr.a4 .lb{break-after:auto}
+.lb b{font-size:3.6mm;line-height:1.2;max-height:8.7mm;overflow:hidden;overflow-wrap:anywhere}.lb span{font-size:2.7mm;line-height:1.25;max-height:3.4mm;overflow:hidden}.lb svg{width:42mm;flex:1;min-height:9mm;margin:.8mm 0 .5mm}.lb i{font-style:normal;font-size:2.5mm;line-height:1.2;white-space:nowrap}}</style></head><body>
 
 <style>
 header{background:var(--wax);color:var(--onwax);padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));position:sticky;top:0;z-index:7}
@@ -117,6 +121,7 @@ details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;f
 <div id="tools" hidden><div class="tools" style="grid-template-columns:minmax(0,1fr) auto auto"><input id="q" type="search" placeholder="品名・色調・場所で探す" aria-label="在庫を検索"><button data-a="selmode" id="selb" aria-pressed="false">選択</button><button class="pri" data-a="new">登録</button></div><div class="chips" id="chips"></div></div>
 <div id="view"><p class="sub">在庫を読み込んでいます…</p></div>
 </main></div>
+<div id="pr"></div>
 <div id="selbar" hidden><strong id="seln" role="status"></strong><button data-a="selall" id="sela"></button><button class="pri" data-a="bulk" id="selgo">一括編集</button><button data-a="selmode">やめる</button></div>
 <div id="toast" role="status" hidden><span></span><button id="undo">元に戻す</button></div>
 
@@ -161,7 +166,7 @@ const UNITL=['箱','袋','本','個','缶','セット','枚','組','g'],MAKERS=[
 /* 保管場所などの選択肢。cfg.lists に並び順と、まだ使っていない名前を持つ */
 const MST={place:'保管場所',maker:'メーカー',supplier:'仕入先',unit:'単位'};
 const master=f=>[...new Set([...(cfg.lists?.[f]||(f==='unit'?UNITL:[])),...items.map(i=>i[f]).filter(Boolean).sort((a,b)=>a.localeCompare(b,'ja',{numeric:true})),...(f==='maker'&&!cfg.lists?.maker?MAKERS:[])])];
-const COLS=['品名','メーカー','規格・色調','分類','保管場所','単位','内容量','箱の単位','箱の入数','1回の使用量','発注点','補充目標','仕入先','単価','コード','ロット','使用期限','数量','メモ'];
+const COLS=['品名','メーカー','規格・色調','分類','保管場所','単位','内容量','箱の単位','箱の入数','1回の使用量','発注点','補充目標','仕入先','単価','コード','ロット','使用期限','数量','メモ','入数（確認用）','入数の単位'];
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const VIEWS={home:'ホーム',lab:'技工指示',work:'読み取り',stock:'在庫',order:'要対応',count:'確認',log:'記録'},MODES={out:['開封',''],in:['入庫',''],find:['調べる','材料の在庫とロットを開きます'],count:['数える','棚の実数を入れる画面を開きます']};
 let db,sample,downloads,canAI=false,canWeb=false,items=[],rawI=[],moves=[],loaded=false,days=60,view=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'home',cat='',mode='out',mult=1,W=[],cur={},ctab='take',ltab='log',smon='',bq={base:'order',per:'m6',by:'month',from:'',to:''},ignOpen=false,sv=ls.get('zaiko.view')==='table'?'table':'list',srt=['',1],chk0=null,cf='',sheet=null,undoFn=null,toastT,stream=null,busy=false;
@@ -255,7 +260,9 @@ const lowNow=i=>isLow(i)&&!i.ordered,needOrd=i=>lowNow(i)&&!ign(i,'order'),soonA
 const tab=i=>`<span class="tab" style="--c:${CATS[i.cat]||CATS['その他']}" aria-hidden="true"></span>`;
 const nm=(i,s)=>`<button class="name" data-a="item" data-id="${esc(i.id)}">${esc(i.name)}<span class="sub">${s}</span></button>`;
 const step=i=>num(i.step)||1;
-const line=i=>[i.spec,i.cont,i.maker,i.place].filter(Boolean).map(esc).join('・')||'場所未設定';
+/* 入数は確認用。在庫の数え方には使わない */
+const innerTxt=i=>num(i.inner)>0?`1${i.unit}に${num(i.inner)}${i.innerUnit||'個'}`:'';
+const line=i=>[i.spec,innerTxt(i),i.cont,i.maker,i.place].filter(Boolean).map(esc).join('・')||'場所未設定';
 function bar(i){const t=total(i),m=num(i.min),mx=Math.max(num(i.target),m*2,t,1);return`<div class="bar${isLow(i)?' low':''}"><i style="width:${t/mx*100}%"></i>${m?`<u style="left:${m/mx*100}%"></u>`:''}</div>`}
 const empty=(t,b='')=>`<div class="empty"><h2>${t}</h2>${b}</div>`;
 const segs=(a,cur,act)=>`<div class="seg ${a.length===3?'seg3':a.length===4?'seg4':a.length===5?'seg5':''}">${a.map(([v,t])=>`<button data-a="${act}" data-v="${v}" data-k="${act}${v}" aria-pressed="${v===cur}">${t}</button>`).join('')}</div>`;
@@ -362,7 +369,7 @@ function suggest(i){const u=usage(i);if(!u?.ok)return null;const c=x=>Math.ceil(
 const want=i=>r3(Math.max(num(i.target)-total(i),num(i.min)-total(i)+1,1));
 /* 在庫の表。列：[鍵, 見出し, 並べ替えの値, 表示, 数値か] */
 const near=i=>fefo(lots(i).filter(l=>l.exp))[0]?.exp||'';
-const COL=[['name','品名・規格',i=>i.name+' '+(i.spec||''),i=>sel?selBox(i,esc(i.spec||'')):nm(i,esc(i.spec||''))],['qty','在庫',total,i=>`<b>${total(i)}</b> ${esc(i.unit)}`,1],['min','発注点',i=>num(i.min),i=>num(i.min)||'—',1],
+const COL=[['name','品名・規格',i=>i.name+' '+(i.spec||''),i=>sel?selBox(i,esc(i.spec||'')):nm(i,esc(i.spec||''))],['qty','在庫',total,i=>`<b>${total(i)}</b> ${esc(i.unit)}`,1],['inner','入数',i=>num(i.inner),i=>num(i.inner)?num(i.inner)+' '+esc(i.innerUnit||'個'):'—',1],['min','発注点',i=>num(i.min),i=>num(i.min)||'—',1],
  ['st','状態',i=>isLow(i)?i.ordered?1:0:2,i=>isLow(i)?i.ordered?'発注済み':'<span class="bad">発注点以下</span>':num(i.min)?'十分':'—'],['exp','近い期限',i=>near(i)||'9999',i=>{const e=near(i);return e?`<span class="${left(e)<=0?'bad':''}">${e.replace(/-/g,'/')}${left(e)<0?' 切れ':''}</span>`:'—'}],
  ['place','保管場所',i=>i.place||'んん',i=>esc(i.place||'—')],['cat','分類',i=>Object.keys(CATS).indexOf(i.cat),i=>esc(i.cat)],['maker','メーカー',i=>i.maker||'んん',i=>esc(i.maker||'—')],['sup','仕入先',i=>i.supplier||'んん',i=>esc(i.supplier||'—')],['lot','ロット',i=>lots(i).length,i=>esc(fefo(lots(i)).map(l=>l.lot).filter(Boolean).join('、')||'—')]];
 function table(a){const c=COL.find(c=>c[0]===srt[0]);if(c)a=[...a].sort((x,y)=>{const p=c[2](x),q=c[2](y);return srt[1]*(typeof p==='number'?p-q:String(p).localeCompare(String(q),'ja'))});
@@ -403,11 +410,31 @@ async function act(i,s){
 /* 期限とロットが別のバーコードの箱：直前の入庫に書き足す */
 async function addLot(s){const w=W[0];if(!(w?.inn&&!w.undone&&Date.now()-w.at<9e4&&w.ch.length===1&&(!w.ch[0].lot||!w.ch[0].exp)))throw{say:'商品コードのバーコードを先に読んでください。'};
  const o=w.ch[0],c={lot:o.lot||s.lot,exp:o.exp||s.exp,d:o.d};await change(w.id,d=>({lots:delta(delta(lots(d),o.lot,o.exp,-o.d),c.lot,c.exp,c.d)}));await record(find(w.id),'ロット追記',[{...o,d:-o.d},c]);w.ch=[c];w.s=codeTxt(c);beep(true);draw()}
+/* ---------- 院内用バーコード（使った材料の記録専用） ----------
+   29で始まるEAN-13（店内・院内用に空けてある番号帯）。在庫の入出庫には使わない。
+   config/usecodes の codes に { 番号: {id:在庫帳の材料} または {name:技工指示だけの材料} } */
+let ucodes={},labCam=false,cpick=new Set();
+const uCode=c=>{c=String(c??'').normalize('NFKC').trim().replace(/^0(?=\d{13}$)/,'');return/^29\d{11}$/.test(c)&&chk('0'+c)?c:''};
+const newUCode=()=>{for(;;){const r=crypto.getRandomValues(new Uint8Array(10)),b='29'+[...r].map(x=>x%10).join('');for(let d=0;d<10;d++)if(chk('0'+b+d)){if(!ucodes[b+d])return b+d;break}}};
+const labCfg=()=>{try{return JSON.parse(ls.get('lab-v3')||'null')?.cfg||{}}catch{return{}}};
+function cmats(){const c=labCfg(),hide=c.hideCat||[],lk=c.matLink||{};return[...items.filter(i=>!hide.includes(i.cat)).map(i=>({k:'i:'+i.id,ref:{id:i.id},n:i.name,s:[i.spec,i.maker].filter(Boolean).join('・'),c:i.cat})),...(c.mats||[]).filter(x=>!lk[x]).map(x=>({k:'n:'+x,ref:{name:x},n:x,s:'',c:'技工指示だけの材料'}))]}
+const codeOf=m=>Object.keys(ucodes).sort().find(k=>m.ref.id?ucodes[k]?.id===m.ref.id:ucodes[k]?.name===m.ref.name)||'';
+async function issue(L){need();const add={};for(const m of L)if(!codeOf(m)){const c=newUCode();add[c]=m.ref;ucodes={...ucodes,[c]:m.ref}}if(Object.keys(add).length)await db.doc('config/usecodes').update({codes:add});return Object.keys(add).length}
+function ean(c){const L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'],P=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'][c[0]],R=x=>L[x].replace(/./g,b=>1-b),G=x=>[...R(x)].reverse().join('');
+ const b='101'+[...c.slice(1,7)].map((x,i)=>P[i]==='L'?L[x]:G(x)).join('')+'01010'+[...c.slice(7)].map(R).join('')+'101';let p='';for(const m of b.matchAll(/1+/g))p+=`M${11+m.index} 0h${m[0].length}v30h-${m[0].length}z`;return`<svg viewBox="0 0 113 30" preserveAspectRatio="none" shape-rendering="crispEdges"><path fill="#000" d="${p}"/></svg>`}
+const PAPER={a4:['A4の紙（切って貼る）','A4',62,33],l62:['ラベルプリンター 62×29mm','62mm 29mm',62,29],l50:['ラベルプリンター 50×30mm','50mm 30mm',50,30]};
+function printCodes(L,paper,n){const[,size,w,h]=PAPER[paper],a4=paper==='a4';$('prs').textContent=`@page{size:${size};margin:${a4?'9mm 8mm':'0'}}#pr{--w:${w}mm;--h:${h}mm}`;$('pr').className=a4?'a4':'';
+ $('pr').innerHTML=L.flatMap(m=>Array(n).fill(m)).map(m=>`<div class="lb"><b>${esc(m.n)}</b><span>${esc(m.s||m.c)}</span>${ean(codeOf(m))}<i>${codeOf(m)}　院内用・使用記録</i></div>`).join('');setTimeout(()=>window.print(),60)}
+function drawCodes(){const e=$('cl');if(!e)return;const q=fold(val('cq')).split(' ').filter(Boolean),c=val('cc'),L=cmats().filter(m=>(!c||m.c===c)&&q.every(w=>fold([m.n,m.s,m.c].join(' ')).includes(w)));
+ e.innerHTML=L.map(m=>{const k=codeOf(m);return`<label class="ck"><input type="checkbox" class="cp" value="${esc(m.k)}" ${cpick.has(m.k)?'checked':''}><span>${esc(m.n)}<br><span class="sub">${esc([m.s,m.c].filter(Boolean).join('・'))}</span></span><span class="sub" style="flex:none">${k||'未発行'}</span></label>`}).join('')||'<p class="sub">材料がありません。</p>';$('cn').textContent=cpick.size+'件を選択中'}
+/* 技工指示の画面へ渡す（カメラと、親画面側で読んだとき） */
+const toLab=a=>$('labf')?.contentWindow?.postMessage({type:'lab-scan',codes:a},'*');
 function scan(raw){const s=mergeScan([].concat(raw));
+ if(uCode(s.code)){if(!$('dlg').open&&view==='lab')return toLab([uCode(s.code)]);beep(false);const m='院内用バーコードは、技工指示の依頼カードで「バーコードで記録」を押してから読んでください。在庫は変わりません。';if($('dlg').open&&$('err'))$('err').textContent=m;else toast(m);return}
  if($('dlg').open){const set=(i,v)=>{if(v&&$(i))$(i).value=v};
   if(sheet?.k==='edit'){if(s.code){const a=val('eco').split(/[,、\s]+/).filter(Boolean),c=showCode(s.code);if(!a.includes(c))$('eco').value=[...a,c].join(', ');if(!val('en')&&canWeb&&cfg.auto)editWeb();else ewIdle()}set('el',s.lot);set('ee',s.exp);return beep(true)}
   if(sheet?.k==='move'){if(s.code&&!byCode(s.code).some(i=>i.id===sheet.a.id)){beep(false);$('err').textContent='別の材料のバーコードです。';return}set('ml',s.lot);set('me',s.exp);return beep(true)}
-  if(['fix','menu','link','tmpl','list','pickrow','ignore','help','adv','cats','mst','bulk','ordr'].includes(sheet?.k)){beep(false);$('err').textContent='先に保存するか、閉じてから読んでください。';return}
+  if(['fix','menu','link','tmpl','list','pickrow','ignore','help','adv','cats','mst','bulk','ordr','codes'].includes(sheet?.k)){beep(false);$('err').textContent='先に保存するか、閉じてから読んでください。';return}
   close()}
  if(!loaded){beep(false);return toast('在庫を読み込み中か、オフラインです。つながってから読み直してください。')}
  const hit=s.code?byCode(s.code):[],on=view;
@@ -472,7 +499,7 @@ const tickQ=s=>{chain=chain.then(()=>tick(s)).catch(e=>{beep(false);toast(msg(e)
 
 /* ---------- シート ---------- */
 const osum=()=>{const e=$('osum');if(e){const p=num(val('op'));e.textContent=p?'金額 '+yen(p*num(val('oq'))):'単価を入れると、発注額の集計に入ります'}};
-const NEW='__new__',BF={cat:'分類',maker:'メーカー',place:'保管場所',unit:'単位',min:'発注点',target:'補充目標',supplier:'仕入先',price:'単価',memo:'メモ'};
+const NEW='__new__',BF={cat:'分類',maker:'メーカー',place:'保管場所',unit:'単位',min:'発注点',target:'補充目標',supplier:'仕入先',price:'単価',inner:'入数（確認用）',memo:'メモ'};
 /* 登録済みの値から選ぶプルダウン。なければその場で入力できる */
 const pick=(id,l,v='',o=[],more=[])=>{const a=[...new Set([...o,v].filter(Boolean))],m=more.filter(x=>!a.includes(x)),op=x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(x)}</option>`;return`<div class="f"><label for="${id}">${l}</label><select id="${id}" data-pick><option value="">未設定</option>${a.map(op).join('')}${m.length?`<optgroup label="よくある候補">${m.map(op).join('')}</optgroup>`:''}<option value="${NEW}">＋ 新しく入力</option></select><input id="${id}_n" aria-label="${l}を入力" placeholder="${l}を入力" hidden></div>`};
 const pv=id=>val(id)===NEW?val(id+'_n'):val(id),pickSync=e=>{const n=$(e.id+'_n');if(n)n.hidden=e.value!==NEW};
@@ -480,11 +507,11 @@ function setPick(id,v){const e=$(id);if(!e||!v)return;const o=[...e.options].fin
 const helpTxt=()=>{const L=num(cfg.lead),S0=num(cfg.safe),C=num(cfg.cyc);return`<p><b>発注点</b>は「在庫がこの数以下になったら注文する」という目印です。届くまでに使い切らない数にします。</p><p><b>発注点＝1日の使用量×（届くまでの日数＋予備の日数）</b></p><p>例：1か月に6箱使う材料は、1日0.2箱。届くまで${L}日、予備${S0}日なら 0.2×${L+S0}＝${r3(.2*(L+S0))} なので、発注点は${Math.ceil(r3(.2*(L+S0)))}箱です。</p><p><b>補充目標</b>は注文して戻したい数です。発注点に${C}日分（この例では${Math.ceil(r3(.2*C))}箱）を足します。注文数は「補充目標−今の在庫」で出ます。</p>`};
 const fld=(id,l,v='',o='',w='')=>`<label class="f ${w}" for="${id}">${l}<input id="${id}" value="${esc(v)}" ${o}></label>`;
 function show(k,a,title,html){if(k!=='scan')stopCam();sheet={k,a};$('dt').textContent=title;$('sb').innerHTML=html+(k==='item'?'':'<p class="bad" id="err" role="alert"></p>');if(!$('dlg').open)$('dlg').showModal();if(k!=='item')$('dlg').scrollTop=0}
-function close(){stopCam();sheet=null;document.body.append($('toast'));if($('dlg').open)$('dlg').close()}
+function close(){labCam=false;stopCam();sheet=null;document.body.append($('toast'));if($('dlg').open)$('dlg').close()}
 const S={
 item(a){const i=find(a.id);if(!i)return close();const L=fefo(lots(i)),s=a.scan;
  show('item',a,i.name,`${s&&(s.lot||s.exp)?`<div class="info">読み取り：${s.lot?'ロット '+esc(s.lot)+' ':''}${s.exp?'期限 '+esc(expTxt(s.exp)):''}</div>`:''}
- <div><span class="big">${total(i)}</span> ${esc(i.unit)} ${packs(i)?`<span class="sub">（${esc(packs(i))}）</span>`:''}${bar(i)}${(()=>{const u=stat&&usage(i);return u?.ok?`<p class="sub">1か月に約${r3(Math.round(u.avg*300)/10)}${esc(i.unit)}使用・今の在庫であと約${Math.floor(total(i)/u.avg)}日</p>`:''})()}</div>
+ <div><span class="big">${total(i)}</span> ${esc(i.unit)} ${packs(i)?`<span class="sub">（${esc(packs(i))}）</span>`:''}${innerTxt(i)?`<span class="sub">${esc(innerTxt(i))}・未開封で計${r3(total(i)*num(i.inner))}${esc(i.innerUnit||'個')}</span>`:''}${bar(i)}${(()=>{const u=stat&&usage(i);return u?.ok?`<p class="sub">1か月に約${r3(Math.round(u.avg*300)/10)}${esc(i.unit)}使用・今の在庫であと約${Math.floor(total(i)/u.avg)}日</p>`:''})()}</div>
  <div class="g"><button class="pri full" data-a="out" data-id="${esc(i.id)}" ${total(i)>0?'':'disabled'}>${boxy()?'開封（出庫）':'使う（出庫）'}</button><button class="pri full" data-a="in" data-id="${esc(i.id)}">入庫（届いた）</button></div>
  <div>${L.map(l=>`<div class="lot"><span>${l.lot?'ロット '+esc(l.lot):'ロット未記入'}</span><span class="${l.exp&&left(l.exp)<=0?'bad':'sub'}">${esc(expTxt(l.exp))}</span><b>${num(l.qty)}${esc(i.unit)}</b></div>`).join('')||'<p class="sub">在庫はありません。</p>'}</div>
  <dl><dt>規格・色調</dt><dd>${esc(i.spec||'—')}</dd>${i.cont?`<dt>内容量</dt><dd>${esc(i.cont)}</dd>`:''}<dt>メーカー</dt><dd>${esc(i.maker||'—')}</dd><dt>保管場所</dt><dd>${esc(i.place||'—')}</dd><dt>発注点</dt><dd>${num(i.min)||'—'}</dd><dt>仕入先</dt><dd>${esc(i.supplier||'—')}</dd><dt>コード</dt><dd>${(i.codes||[]).map(c=>esc(showCode(c))).join('、')||'—'}</dd>${i.memo?`<dt>メモ</dt><dd>${esc(i.memo)}</dd>`:''}</dl>
@@ -502,7 +529,8 @@ edit(a){const c0=gf()==='cat'&&cat||Object.keys(CATS)[0],i=a.id?find(a.id):{cat:
  ${pick('em','メーカー',i.maker,cfg.lists?.maker?master('maker'):dis('maker'),cfg.lists?.maker?[]:MAKERS)}${pick('ep','保管場所',i.place,master('place'))}
  ${fld('eco','バーコード（ここでリーダーを使えます）',(i.codes||[]).map(showCode).join(', '),'autocomplete="off"','w')}
  ${a.id?'':'<h3>今の在庫</h3>'+fld('eq',boxy()?'未開封の数':'数',a.qty??'','inputmode="decimal"')+fld('el','ロット番号',s.lot)+fld('ee','使用期限',s.exp,'type="date"')}
- <h3>数え方</h3>${pick('eu','数える単位',i.unit,master('unit'))}${fld('ect','内容量（メモ）',i.cont,'placeholder="20枚入り、3kgなど"')}
+ <h3>数え方</h3>${pick('eu','数える単位',i.unit,master('unit'))}${fld('ect','内容量（メモ）',i.cont,'placeholder="3kg、500mlなど"')}${fld('ein','入数（確認用）',i.inner||'','inputmode="decimal" placeholder="5など"')}${fld('eiu','入数の単位',i.innerUnit,'placeholder="個"')}
+ <p class="sub w">入数は1箱に入っている数の確認用です。在庫は今まで通り箱で数えます。</p>
  ${boxy()?'<p class="sub w">未開封の数だけを数えます。開けた時点で1つ減らします。</p>':''}${inner?fld('est','1回に使う量',i.step||'','inputmode="decimal" placeholder="1"')+fld('eps','1箱の入数',i.packSize||'','inputmode="decimal"')+fld('epu','箱の単位',i.packUnit,'placeholder="箱"'):''}
  <h3>発注</h3>${fld('emin','発注点',i.min||'','inputmode="decimal" placeholder="この数以下で通知"')}${fld('et','補充目標',i.target||'','inputmode="decimal" placeholder="ここまで補充"')}
  ${g?`<p class="info w">使用量からの提案：発注点 ${g.min}、補充目標 ${g.target}</p>`:''}<button class="w" data-a="helpin">発注点の仕組み</button><div class="info w" id="hp" hidden>${helpTxt()}</div>
@@ -512,9 +540,9 @@ edit(a){const c0=gf()==='cat'&&cat||Object.keys(CATS)[0],i=a.id?find(a.id):{cat:
  <button class="pri full" data-a="doedit">保存する</button>${a.id?'<button class="del" data-a="askdel">この材料を削除</button>':''}`);
  ewIdle();if(a.auto&&!i.name&&canWeb&&cfg.auto)editWeb()},
 bulk(){const L=[...sel].map(find).filter(Boolean);if(!L.length)return close();
- const now=(f,z='未設定')=>{const v=new Set(L.map(i=>i[f]||''));return v.size>1?'今：複数の値':'今：'+([...v][0]||z)},row=(f,h)=>`<div class="bk"><input type="checkbox" id="k_${f}" aria-label="${BF[f]}を変更する"><div>${h}<span class="sub">${esc(now(f,['min','target','price'].includes(f)?'なし':'未設定'))}</span></div></div>`,n=(f,l)=>row(f,fld('b_'+f,l,'','inputmode="decimal" placeholder="空欄で「なし」にする"')),p=f=>row(f,pick('b_'+f,BF[f],'',master(f)));
+ const now=(f,z='未設定')=>{const v=new Set(L.map(i=>i[f]||''));return v.size>1?'今：複数の値':'今：'+([...v][0]||z)},row=(f,h)=>`<div class="bk"><input type="checkbox" id="k_${f}" aria-label="${BF[f]}を変更する"><div>${h}<span class="sub">${esc(now(f,['min','target','price','inner'].includes(f)?'なし':'未設定'))}</span></div></div>`,n=(f,l)=>row(f,fld('b_'+f,l,'','inputmode="decimal" placeholder="空欄で「なし」にする"')),p=f=>row(f,pick('b_'+f,BF[f],'',master(f)));
  show('bulk',{ids:L.map(i=>i.id)},L.length+'件を一括編集',`<p>変えたい項目だけ入力してください。チェックの付いた項目だけが変わります。</p><details><summary>選んだ材料を見る</summary><p class="sub">${L.map(i=>esc(i.name+(i.spec?' '+i.spec:''))).join('、')}</p></details><div>
- ${row('cat',`<label class="f" for="b_cat">分類<select id="b_cat"><option value="">選んでください</option>${Object.keys(CATS).map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>`)}${p('maker')}${p('place')}${p('unit')}${n('min','発注点')}${n('target','補充目標')}${p('supplier')}${n('price','単価（円）')}
+ ${row('cat',`<label class="f" for="b_cat">分類<select id="b_cat"><option value="">選んでください</option>${Object.keys(CATS).map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>`)}${p('maker')}${p('place')}${p('unit')}${n('min','発注点')}${n('target','補充目標')}${p('supplier')}${n('price','単価（円）')}${n('inner','入数（確認用）')}
  ${row('memo',`<label class="f" for="b_memo">メモ<textarea id="b_memo" rows="2"></textarea></label><label class="f" for="b_mm" style="margin-top:6px">入れ方<select id="b_mm"><option value="add">今のメモの後ろに足す</option><option value="set">置き換える（空欄なら消す）</option></select></label>`)}</div>
  <p class="sub">単位を変えても、在庫の数は換算しません。</p><button class="pri full" data-a="dobulk">${L.length}件に反映する</button>`)},
 ordr(a){const i=find(a.id);if(!i)return close();show('ordr',a,'発注を記録',`<p><b>${esc(i.name)}</b> ${esc(i.spec||'')}<br><span class="sub">今の在庫 ${total(i)}${esc(i.unit)}${num(i.min)?'・発注点 '+num(i.min):''}</span></p><div class="g">${fld('oq','注文した数（'+esc(i.unit)+'）',want(i),'inputmode="decimal"')}${fld('op','単価（円）',i.price||'','inputmode="decimal" placeholder="未入力でも可"')}</div>${pick('os','仕入先',i.supplier,master('supplier'))}<p class="info" id="osum"></p><button class="pri full" data-a="doorder">発注した</button><p class="sub">単価と仕入先は、材料の登録内容にも反映します。</p>`);osum()},
@@ -537,8 +565,14 @@ link(a){show('link',a,'このコードを追加する材料',`<div class="info">
 list(){show('list',{},'リストを取り込む',`<p>1行に1つずつ入れてください。Excelやスプレッドシートの表も、そのままコピーして貼り付けられます。</p><label class="f" for="lt">リスト<textarea id="lt" rows="9" placeholder="超硬質石膏 ピンク ×2&#10;パラフィンワックス 1箱&#10;4901234567894"></textarea></label><button class="pri full" data-a="dolist">照合する</button><label class="btn" for="lfile">CSV・テキストから取り込む<input class="fi" id="lfile" type="file" accept=".csv,.txt,.tsv,text/plain,text/csv"></label><p class="sub">見出しがある表では「品名」「規格」「メーカー」「コード」「数量」の列を読みます。照合しても在庫の数は変わりません。${chk0?.rows?.length?'今のリストは置き換わります。':''}</p>`)},
 pickrow(a){const x=checkRows().find(x=>x.k===a.k);if(!x)return close();const c=x.c||[],o=items.filter(i=>!c.includes(i)),row=i=>`<div class="row">${tab(i)}<div><b>${esc(i.name)}</b><br><span class="sub">${line(i)}・${total(i)}${esc(i.unit)}</span></div><button data-a="dopick" data-id="${esc(i.id)}">これ</button></div>`;
  show('pickrow',a,'同じ材料を選ぶ',`<div class="info">リスト：${esc([x.r.name,x.r.spec,x.r.maker,showCode(x.r.code)].filter(Boolean).join(' '))}</div>${c.length?'<h3>候補</h3>'+c.map(row).join(''):''}<button data-a="dopick" data-id="none">同じ材料はない（未登録にする）</button>${o.length?'<h3>ほかの材料</h3>'+o.map(row).join(''):''}`)},
+codes(){const M=cmats(),cs=[...new Set(M.map(m=>m.c))],pz=PAPER[ls.get('zaiko.paper')]?ls.get('zaiko.paper'):'a4';show('codes',{},'院内用バーコード',`<p>技工指示で「使った材料」を記録するための、院内だけのバーコードです。箱に付いている商品のバーコードとは別で、読んでも在庫は変わりません。</p>
+ <div class="g"><label class="f" for="cq">探す<input id="cq" type="search" placeholder="品名・色調"></label><label class="f" for="cc">分類<select id="cc"><option value="">すべて</option>${cs.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label></div>
+ <div class="acts" style="align-items:center"><button data-a="cpall">表示中をすべて選ぶ・外す</button><b id="cn"></b></div><div id="cl"></div>
+ <h3>印刷</h3><div class="g"><label class="f" for="cz">用紙<select id="cz">${Object.entries(PAPER).map(([k,v])=>`<option value="${k}" ${k===pz?'selected':''}>${v[0]}</option>`).join('')}</select></label>${fld('cx','1材料の枚数',1,'inputmode="numeric"')}</div>
+ <button class="pri full" data-a="cissue" data-v="1">発行して印刷</button><button data-a="cissue">番号の発行だけする</button><p class="sub">一度発行した番号は変わらないので、同じラベルを何度でも印刷できます。印刷の倍率は「100%（実際のサイズ）」にしてください。</p>`);drawCodes()},
 menu(){show('menu',{},'設定',`<div class="g">${fld('by','担当者名（この端末）',ls.get('zaiko.by')||'')}<label class="f" for="snd">読み取り音<select id="snd"><option value="">鳴らす</option><option value="1" ${ls.get('zaiko.mute')?'selected':''}>鳴らさない</option></select></label><label class="f" for="col">画面の色（この端末）<select id="col">${[['','青緑'],['navy','紺'],['stone','石膏イエロー'],['pink','ワックスピンク']].map(c=>`<option value="${c[0]}" ${c[0]===(ls.get('zaiko.color')||'')?'selected':''}>${c[1]}</option>`).join('')}</select></label></div><button class="pri" data-a="savemenu">設定を保存</button><div class="acts"><button data-a="adv">高度設定</button><button data-a="help">発注点の仕組み</button></div>
  <h3>バーコードリーダー</h3><div class="info">USBかBluetoothで端末につなぎ、リーダー側を「キーボード（HID）」方式にします。読み取り後にEnterを送る設定が確実です。端末の日本語入力はオフにしてください。最後の読み取り：${esc(W.find(w=>w.scan||w.ch)?.t||'まだありません')}</div>
+ <h3>院内用バーコード</h3><p class="sub">技工指示で使った材料を記録するための専用バーコードです。</p><div class="acts"><button data-a="codes">バーコードを作成・印刷</button></div>
  <h3>保存とバックアップ</h3><div class="info">保存先：${esc(zaikoApp.label)}<br>自動の控え：${Object.keys(snapIdx.days).length?Object.keys(snapIdx.days).length+'回分':'まだありません'}<br>ファイルへのバックアップ：${bkAt?ymd(new Date(bkAt)).replace(/-/g,'/'):'まだありません'}</div>
  <div class="acts">${downloads?'<button class="pri" data-a="bk">ファイルにバックアップ</button>':''}<label class="btn" for="bkf">ファイルから戻す<input class="fi" id="bkf" type="file" accept=".json,application/json"></label>${zaikoApp.canLogout?'<button data-a="logout">ログアウト</button>':''}</div>
  ${Object.keys(snapIdx.days).length?`<div class="tools" style="align-items:end"><label class="f" for="snd2">控えの日の在庫に戻す<select id="snd2">${Object.keys(snapIdx.days).sort((a,b)=>snapIdx.days[b].at.localeCompare(snapIdx.days[a].at)).map(d=>`<option value="${esc(d)}">${esc(snapName(d))}（${num(snapIdx.days[d].count)}材料）</option>`).join('')}</select></label><button class="del" data-a="snapback">戻す</button></div><p class="sub">控えは、使った日の最初の在庫と、一括編集や復元の直前の在庫です。戻しても、そのあとに登録した材料と履歴は消えません。</p>`:''}
@@ -573,6 +607,8 @@ async function onPhoto(f){if(!f)return;stopCam();const res=$('res');photo=null;r
   const got=await readPhoto(img);if(sheet?.k==='scan')found(got)}catch(e){if(sheet?.k==='scan')$('res').innerHTML=`<p class="bad">${esc(msg(e))}</p>`+aiBtn()}}
 const aiBtn=()=>canAI&&photo&&items.length+1?'<button class="pri full" data-a="ai" style="margin-top:10px">写真のラベルをAIで読んで探す</button><p class="sub">写真と材料一覧をClaudeに送り、あなたの利用枠を使います。</p>':'';
 function found(raw){const s=mergeScan(raw);
+ if(labCam){const u=uCode(s.code);if(!u){$('res').innerHTML='<div class="info">院内用バーコードを読み取れませんでした。印刷したラベルを大きく写してください。</div>';return}close();return toLab([u])}
+ if(uCode(s.code)){$('res').innerHTML='<div class="info">これは院内用バーコード（使った材料の記録用）です。技工指示の依頼カードから読んでください。在庫は変わりません。</div>';return}
  if(!s.code){$('res').innerHTML=`<div class="info">${s.lot||s.exp?`商品コードは読めませんでした。${s.lot?'ロット '+esc(s.lot)+' ':''}${s.exp?'期限 '+esc(expTxt(s.exp)):''}`:'バーコードを読み取れませんでした。近づいて撮り直してください。'}</div>`+aiBtn();return}
  if(view==='count'&&ctab==='list'&&chk0?.rows?.length){close();return tickQ(s)}
  const hit=byCode(s.code);if(hit.length===1){if(view!=='work')return view==='count'?S.fix({id:hit[0].id}):S.item({id:hit[0].id,scan:s});close();chain=chain.then(()=>act(hit[0],s)).catch(e=>logW({t:msg(e),s:hit[0].name,err:true}));return}
@@ -647,11 +683,11 @@ async function checkLocal(){if(!zaikoApp.cloud||locBusy)return;locBusy=true;try{
 async function pullLocal(){need();const o=await zaikoApp.local();let n=0;const L=Object.entries(o.items).filter(([id,d])=>!d.sample&&!find(id)),ids=new Set(L.map(x=>x[0]));if(items.length)await takeSnap(point());for(const[id,d]of L){if($('err'))$('err').textContent='移しています '+(++n)+' / '+L.length;await again(()=>db.doc('items/'+id).set(d))}for(const[id,m]of Object.entries(o.moves))if(ids.has(m.itemId))await again(()=>db.doc('moves/'+id).set(m));ls.set('zaiko.moved','1');locN=0;return L.length}
 async function backup(){need();const o={app:'zaiko',v:1,at:new Date().toISOString(),items:await allItems(),moves:{},config:{}};let last='\uffff';
  for(;;){const q=await db.collection('moves').where('at','<',last).orderBy('at','desc').limit(1000).get();let add=0;for(const d of q.docs)if(!o.moves[d.id]){o.moves[d.id]=d.data();add++;if(d.data().at<last)last=d.data().at}if(q.docs.length<1000||!add)break}
- for(const k of['main','check']){const d=(await db.doc('config/'+k).get()).data();if(d)o.config[k]=d}
+ for(const k of['main','check','usecodes']){const d=(await db.doc('config/'+k).get()).data();if(d)o.config[k]=d}
  try{await downloads.save({filename:'在庫帳バックアップ_'+ymd()+'.json',data:new Blob([JSON.stringify(o)],{type:'application/json'})})}catch(e){throw{say:'ファイルの保存を完了できませんでした。'}}
  bkAt=o.at;await db.doc('config/backup').set({at:bkAt})}
 async function restoreFile(f){need();let o;try{o=JSON.parse(await f.text())}catch{}if(o?.app!=='zaiko'||!o.items)throw{say:'この在庫帳のバックアップではありません。'};
- const L=[];for(const c of['items','moves','config'])for(const[id,d]of Object.entries(o[c]||{}))if(okId(id)&&d&&typeof d==='object'&&(c!=='items'||typeof d.name==='string')&&(c!=='config'||['main','check'].includes(id)))L.push([c+'/'+id,d]);
+ const L=[];for(const c of['items','moves','config'])for(const[id,d]of Object.entries(o[c]||{}))if(okId(id)&&d&&typeof d==='object'&&(c!=='items'||typeof d.name==='string')&&(c!=='config'||['main','check','usecodes'].includes(id)))L.push([c+'/'+id,d]);
  if(items.length)await takeSnap(point());let n=0;for(const[p,d]of L){$('err').textContent=`戻しています ${++n} / ${L.length}`;await again(()=>db.doc(p).set(d))}
  await noteLog('バックアップ（'+ymd(new Date(o.at||Date.now()))+'）から戻しました');return Object.keys(o.items).length}
 const bkOld=()=>items.some(i=>!i.sample)&&(bkAt||moves.at(-1)?.at)&&Date.now()-new Date(bkAt||moves.at(-1).at)>30*864e5;
@@ -659,13 +695,13 @@ const snapName=d=>d.slice(0,10).replace(/-/g,'/')+(d.length>10?' '+d.slice(11,13
 
 /* ---------- CSV ---------- */
 const cell=v=>{v=String(v??'');if(/^[=+@\-\t]/.test(v)&&isNaN(v))v="'"+v;return/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const toCSV=()=>'\ufeff'+[COLS,...items.flatMap(i=>(lots(i).length?lots(i):[{lot:'',exp:'',qty:0}]).map(l=>[i.name,i.maker,i.spec,i.cat,i.place,i.unit,i.cont,i.packUnit,i.packSize||'',i.step||'',i.min||'',i.target||'',i.supplier,i.price||'',(i.codes||[]).map(showCode).join(' / '),l.lot,l.exp,l.qty,i.memo]))].map(r=>r.map(cell).join(',')).join('\r\n');
+const toCSV=()=>'\ufeff'+[COLS,...items.flatMap(i=>(lots(i).length?lots(i):[{lot:'',exp:'',qty:0}]).map(l=>[i.name,i.maker,i.spec,i.cat,i.place,i.unit,i.cont,i.packUnit,i.packSize||'',i.step||'',i.min||'',i.target||'',i.supplier,i.price||'',(i.codes||[]).map(showCode).join(' / '),l.lot,l.exp,l.qty,i.memo,i.inner||'',i.innerUnit]))].map(r=>r.map(cell).join(',')).join('\r\n');
 function parseCSV(t){const R=[];let r=[],c='',q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const x=t[i];if(q){if(x==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=x}else if(x==='"')q=true;else if(x===','){r.push(c);c=''}else if(x==='\n'){r.push(c);R.push(r);r=[];c=''}else if(x!=='\r')c+=x}if(c||r.length){r.push(c);R.push(r)}return R.filter(a=>a.some(v=>v.trim()))}
 const ikey=i=>[i.name,i.spec,i.maker].map(fold).join('|');
 async function importCSV(f){need();const b=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{t=new TextDecoder('shift_jis').decode(b)}
  const R=parseCSV(t),h=(R.shift()||[]).map(s=>s.trim());if(!h.includes('品名'))throw{say:'1行目に「品名」の列が必要です。'};
  const have=new Set(items.map(ikey)),N=new Map;let skip=0;
- for(const r of R){const g=k=>(r[h.indexOf(k)]??'').trim().replace(/^'(?=[=+@-])/,'');const i={name:g('品名'),maker:g('メーカー'),spec:g('規格・色調'),cat:fixCat(g('分類')),place:g('保管場所'),unit:g('単位')||'箱',cont:g('内容量'),packUnit:g('箱の単位'),packSize:num(g('箱の入数')),step:num(g('1回の使用量')),min:num(g('発注点')),target:num(g('補充目標')),supplier:g('仕入先'),price:num(g('単価')),codes:g('コード').split(/[,\/、\s]+/).map(normCode).filter(Boolean),memo:g('メモ'),lots:[]};
+ for(const r of R){const g=k=>(r[h.indexOf(k)]??'').trim().replace(/^'(?=[=+@-])/,'');const i={name:g('品名'),maker:g('メーカー'),spec:g('規格・色調'),cat:fixCat(g('分類')),place:g('保管場所'),unit:g('単位')||'箱',cont:g('内容量'),inner:num(g('入数（確認用）')),innerUnit:g('入数の単位'),packUnit:g('箱の単位'),packSize:num(g('箱の入数')),step:num(g('1回の使用量')),min:num(g('発注点')),target:num(g('補充目標')),supplier:g('仕入先'),price:num(g('単価')),codes:g('コード').split(/[,\/、\s]+/).map(normCode).filter(Boolean),memo:g('メモ'),lots:[]};
   if(!i.name)continue;const k=ikey(i);if(have.has(k)){skip++;continue}if(!N.has(k))N.set(k,i);const n=num(g('数量'));if(n>0)N.get(k).lots=delta(N.get(k).lots,g('ロット'),normDate(g('使用期限')),n)}
  let n=0;for(const i of N.values()){$('err').textContent=`取り込み中 ${++n} / ${N.size}`;await db.collection('items').doc().set(i)}
  close();toast(`${N.size}材料を追加しました${skip?`（登録済みの${skip}行は変更なし）`:''}`)}
@@ -683,11 +719,11 @@ const A={
  pull:(d,e)=>run(async()=>{const n=await pullLocal();close();toast(n+'材料を移しました')},e),
  selmode(){sel=sel?null:new Set;draw()},selall(){const all=shown.every(i=>sel.has(i.id));shown.forEach(i=>sel[all?'delete':'add'](i.id));draw()},bulk(){if(sel?.size)S.bulk()},
  dobulk:(d,e)=>run(async()=>{need();const ids=sheet.a.ids,on=Object.keys(BF).filter(f=>$('k_'+f).checked);if(!on.length)throw{say:'変える項目にチェックを付けてください。'};const v={};
-  for(const f of on){if(['min','target','price'].includes(f)){const t=val('b_'+f).normalize('NFKC').replace(/,/g,'');if(t&&!/^\d+(\.\d+)?$/.test(t))throw{say:BF[f]+'は0以上の数で入れてください。'};v[f]=num(t)}else if(f!=='memo')v[f]=f==='cat'?val('b_cat'):pv('b_'+f)}
+  for(const f of on){if(['min','target','price','inner'].includes(f)){const t=val('b_'+f).normalize('NFKC').replace(/,/g,'');if(t&&!/^\d+(\.\d+)?$/.test(t))throw{say:BF[f]+'は0以上の数で入れてください。'};v[f]=num(t)}else if(f!=='memo')v[f]=f==='cat'?val('b_cat'):pv('b_'+f)}
   if(on.includes('cat')&&!v.cat)throw{say:'分類を選んでください。'};if(on.includes('unit')&&!v.unit)throw{say:'単位を選んでください。'};if(on.some(f=>val('b_'+f)===NEW&&!v[f]))throw{say:'新しく入力する名前を入れてください。'};
   const mm=val('b_memo'),add=val('b_mm')==='add';if(on.includes('memo')&&add&&!mm)throw{say:'足すメモを入れてください。'};
   await takeSnap(point());const old=[];let n=0;
-  try{for(const id of ids){$('err').textContent=`変更中 ${++n} / ${ids.length}`;if(!find(id))continue;let o;await again(()=>change(id,x=>{o=Object.fromEntries(on.map(f=>[f,x[f]??(['min','target','price'].includes(f)?0:'')]));return{...v,...(on.includes('memo')?{memo:add&&x.memo?x.memo+'\n'+mm:mm}:{})}}));old.push([id,o])}}
+  try{for(const id of ids){$('err').textContent=`変更中 ${++n} / ${ids.length}`;if(!find(id))continue;let o;await again(()=>change(id,x=>{o=Object.fromEntries(on.map(f=>[f,x[f]??(['min','target','price','inner'].includes(f)?0:'')]));return{...v,...(on.includes('memo')?{memo:add&&x.memo?x.memo+'\n'+mm:mm}:{})}}));old.push([id,o])}}
   catch(x){throw{say:`${old.length}件を変えたところで止まりました。${msg(x)}`}}
   close();sel=null;draw();toast(old.length+'件を変更しました',async()=>{for(const[id,o]of old)await again(()=>change(id,()=>o))})},e),
  gowork(d){mode=d.v;view='work';history.replaceState(null,'','#work');draw();scrollTo(0,0)},gocount(d){ctab=d.v;A.go({v:'count'})},golog(d){close();ltab=d.v;A.go({v:'log'})},ltab(d){ltab=d.v;draw()},smon(d){smon=d.v;draw()},restat(){statErr='';draw()},
@@ -717,7 +753,8 @@ const A={
   const mv=items.filter(i=>to[i.cat]&&to[i.cat]!==i.cat).map(i=>[i.id,to[i.cat]]);await saveCfg({cats:r.map(x=>({n:x.n,c:x.c,u:x.u})),alias:al});let n=0;for(const[id,c]of mv){if($('err'))$('err').textContent=`材料を移しています ${++n} / ${mv.length}`;await again(()=>change(id,()=>({cat:c})))}S.adv();toast('分類を保存しました')},e),
  bk:(d,e)=>run(async()=>{await backup();S.menu();toast('バックアップしました')},e),logout:()=>zaikoApp.logout(),
  snapback(d,e){const v=val('snd2');if(e.dataset.sure!==v){e.dataset.sure=v;e.textContent='本当に戻す';$('err').textContent=snapName(v)+' の在庫に戻します。よければもう一度押してください。';return}return run(async()=>{const n=await restoreSnap(v);close();toast(n+'材料を戻しました')},e)},
- go(d){sel=null;view=d.v;history.replaceState(null,'','#'+view);draw();scrollTo(0,0)},close,menu:()=>S.menu(),scan:()=>S.scan(),new:()=>S.edit({}),tmpl:()=>S.tmpl(),cat(d){cat=d.v;draw()},sv(d){sv=d.v;ls.set('zaiko.view',sv);draw()},srt(d){srt=srt[0]!==d.v?[d.v,1]:srt[1]>0?[d.v,-1]:['',1];draw()},ctab(d){ctab=d.v;draw()},cf(d){cf=d.v;draw()},list:()=>S.list(),
+ go(d){sel=null;view=d.v;history.replaceState(null,'','#'+view);draw();scrollTo(0,0)},close,menu:()=>S.menu(),scan(){labCam=false;S.scan()},codes(){cpick=new Set;S.codes()},cpall(){const a=[...document.querySelectorAll('.cp')],on=a.every(x=>x.checked);a.forEach(x=>cpick[on?'delete':'add'](x.value));drawCodes()},
+ cissue:(d,e)=>run(async()=>{const L=cmats().filter(m=>cpick.has(m.k));if(!L.length)throw{say:'材料を選んでください。'};const n=Math.round(num(val('cx')));if(d.v&&(n<1||n>50))throw{say:'枚数は1〜50で入れてください。'};if(d.v&&L.length*n>300)throw{say:'一度に印刷できるのは300枚までです。'};const k=await issue(L);drawCodes();if(d.v){ls.set('zaiko.paper',val('cz'));printCodes(L,val('cz'),n)}else toast(k?k+'件を発行しました':'すべて発行済みです')},e),new:()=>S.edit({}),tmpl:()=>S.tmpl(),cat(d){cat=d.v;draw()},sv(d){sv=d.v;ls.set('zaiko.view',sv);draw()},srt(d){srt=srt[0]!==d.v?[d.v,1]:srt[1]>0?[d.v,-1]:['',1];draw()},ctab(d){ctab=d.v;draw()},cf(d){cf=d.v;draw()},list:()=>S.list(),
  dolist:(d,e)=>run(()=>setList(val('lt')),e),
  seen:(d,e)=>run(()=>saveChk({seen:{[d.v]:num(chk0.seen?.[d.v])?0:1}}),e),
  pickrow(d){S.pickrow({k:d.v})},dopick:(d,e)=>run(async()=>{await saveChk({pick:{[sheet.a.k]:d.id}});close()},e),
@@ -736,7 +773,7 @@ const A={
   const it=find(a.id);await change(a.id,x=>{for(const l of a.L){const c=lots(x).find(y=>(y.lot||'')===l.lot&&(y.exp||'')===l.exp);if(num(c?.qty)!==l.qty)throw{say:'入力中に在庫が変わりました。閉じてからやり直してください。'}}let L=lots(x);for(const c of ch)L=delta(L,c.lot,c.exp,c.d);return{lots:L,checked:ymd()}});if(ch.length)await record(it,'棚卸し',ch);close();toast('実数に合わせました')},e),
  ok:(d,e)=>run(()=>change(d.id,()=>({checked:ymd()})),e),
  doedit:(d,e)=>run(async()=>{need();const a=sheet.a,n=val('en');if(!n)throw{say:'品名を入れてください。'};
-  const o={name:n,spec:val('es'),maker:pv('em'),cat:val('ec'),place:pv('ep'),unit:pv('eu')||'箱',cont:val('ect'),min:num(val('emin')),target:num(val('et')),price:num(val('epr')),supplier:pv('esu'),codes:[...new Set(val('eco').split(/[,、\s]+/).map(normCode).filter(Boolean))],memo:val('eme'),...($('est')?{step:num(val('est')),packUnit:val('epu'),packSize:num(val('eps'))}:a.id?{}:{step:0,packUnit:'',packSize:0})};
+  const o={name:n,spec:val('es'),maker:pv('em'),cat:val('ec'),place:pv('ep'),unit:pv('eu')||'箱',cont:val('ect'),inner:Math.max(0,num(val('ein'))),innerUnit:val('eiu'),min:num(val('emin')),target:num(val('et')),price:num(val('epr')),supplier:pv('esu'),codes:[...new Set(val('eco').split(/[,、\s]+/).map(normCode).filter(Boolean))],memo:val('eme'),...($('est')?{step:num(val('est')),packUnit:val('epu'),packSize:num(val('eps'))}:a.id?{}:{step:0,packUnit:'',packSize:0})};
   const dup=items.find(i=>i.id!==a.id&&(i.codes||[]).some(c=>o.codes.includes(c)));if(dup)throw{say:`そのコードは「${dup.name}${dup.spec?' '+dup.spec:''}」に登録済みです。`};
   if(a.id){await change(a.id,()=>o);S.item({id:a.id})}
   else{const q=num(val('eq')),ch=q>0?[{lot:val('el'),exp:val('ee'),d:q}]:[],ref=db.collection('items').doc();await ref.set({...o,lots:ch.map(c=>({lot:c.lot,exp:c.exp,qty:c.d}))});close();if(a.row&&chk0)await saveChk({pick:{[a.row]:ref.id}});toast(n+'を登録しました');if(ch.length)await record({...o,id:ref.id},'初期登録',ch)}},e),
@@ -749,7 +786,7 @@ const A={
  csvsum:(d,e)=>run(()=>outCSV((bq.base==='order'?'発注額':'入庫額')+'_'+BYG[bq.by],sumRows(buys())),e),csvdet:(d,e)=>run(()=>outCSV((bq.base==='order'?'発注':'入庫')+'_明細',detRows(buys())),e),
  copy:()=>{const by={};items.filter(needOrd).forEach(i=>(by[i.supplier||'仕入先未設定']??=[]).push(i));copy(Object.entries(by).map(([s,a])=>'【'+s+'】\n'+a.map(i=>`・${[i.maker,i.name,i.spec].filter(Boolean).join(' ')}　${want(i)}${i.unit}`).join('\n')).join('\n\n'))},
  live:(d,e)=>live(),ai:()=>askAI(),
- newscan(d){if(d.n)cur={scan:W.find(w=>w.n==d.n).scan};const s=cur.scan||{},p=cur.pre||{},k=KNOWN[s.code]||{},c=k.cat&&Object.hasOwn(CATS,k.cat)?k.cat:'その他',box=boxy();S.edit({pre:{cat:c,unit:PRE[c][0],...(s.ref?{memo:'製品番号 '+s.ref}:{}),...(box&&s.qty>1?{cont:s.qty+'個入り'}:{}),...p,...k,...(!box&&s.qty>1?{unit:'枚',packSize:s.qty,packUnit:'袋'}:{}),cat:c,codes:s.code?[s.code]:[]},scan:s,qty:!box&&s.qty>1?s.qty:1,auto:true})},
+ newscan(d){if(d.n)cur={scan:W.find(w=>w.n==d.n).scan};const s=cur.scan||{},p=cur.pre||{},k=KNOWN[s.code]||{},c=k.cat&&Object.hasOwn(CATS,k.cat)?k.cat:'その他',box=boxy();S.edit({pre:{cat:c,unit:PRE[c][0],...(s.ref?{memo:'製品番号 '+s.ref}:{}),...(box&&s.qty>1&&!k.cont?{inner:s.qty}:{}),...p,...k,...(!box&&s.qty>1?{unit:'枚',packSize:s.qty,packUnit:'袋'}:{}),cat:c,codes:s.code?[s.code]:[]},scan:s,qty:!box&&s.qty>1?s.qty:1,auto:true})},
  link(d){if(d.n)cur={scan:W.find(w=>w.n==d.n).scan};S.link({scan:cur.scan})},
  dolink:(d,e)=>run(async()=>{const s=sheet.a.scan;await change(d.id,x=>({codes:[...new Set([...(x.codes||[]),s.code])]}));S.item({id:d.id,scan:s});toast('コードを追加しました')},e),
  savemenu(){ls.set('zaiko.by',val('by'));ls.set('zaiko.mute',val('snd'));ls.set('zaiko.color',val('col'));document.documentElement.dataset.c=val('col');close();toast('設定を保存しました')},
@@ -768,6 +805,8 @@ $('sb').addEventListener('change',e=>{const t=e.target;if(t.id==='ec'){sheet.a.c
 $('wform').onsubmit=e=>{e.preventDefault();const c=val('wcode');if(c){$('wcode').value='';scan(c)}};
 $('sb').addEventListener('submit',e=>{e.preventDefault();photo=null;$('shot').hidden=true;if(val('code'))found([val('code')])});
 for(const t of['input','change'])$('sb').addEventListener(t,e=>{const b=e.target.closest('.bk');if(b&&e.target!==b.firstElementChild&&e.target.id!=='b_mm')b.firstElementChild.checked=true});
+$('sb').addEventListener('input',e=>{if(e.target.id==='cq'||e.target.id==='cc')drawCodes()});
+$('sb').addEventListener('change',e=>{if(e.target.matches('.cp')){cpick[e.target.checked?'add':'delete'](e.target.value);$('cn').textContent=cpick.size+'件を選択中'}});
 $('sb').addEventListener('input',e=>{if(e.target.id==='oq'||e.target.id==='op')osum()});
 $('q').oninput=()=>draw();
 $('view').addEventListener('change',e=>{if(e.target.matches('.selc')&&sel){sel[e.target.checked?'add':'delete'](e.target.value);return draw()}if(e.target.matches('.bqs')){const k=e.target.id.slice(3);if((k==='from'||k==='to')&&!e.target.value)return;if(k==='per'&&e.target.value==='cust'){const[a,b]=range();bq.from=a<'2001'?'':a;bq.to=b>'2900'?'':b}bq[k]=e.target.value;statErr='';return draw()}if(e.target.id!=='grp')return;grp=e.target.value;ls.set('zaiko.grp',grp);cat='';srt=['',1];draw()});
@@ -786,9 +825,12 @@ function labHome(){let d=null;try{d=JSON.parse(ls.get('lab-v3')||'null')}catch{}
  ${up.length?`<h3 class="sec">納期が近い依頼${today?`（今日が納期 ${today}件）`:''}</h3>${up.map(o=>`<div class="lot"><span><b>${esc(o.kind)}</b>${o.urg?' <span class="bad">至急</span>':''}<br><span class="sub">${esc(o.name)} 様・${esc(o.site)}・${o.st==='new'?'新規受付':'製作中'}</span></span><span class="${num(o.due)<now?'bad':''}">${f(o.due)}</span></div>`).join('')}`:'<p class="sub">進行中の依頼はありません。</p>'}
  <div class="tiles"><button class="pri" data-a="golab" data-v="desk">依頼を入力</button><button data-a="golab" data-v="lab">技工所の画面</button><button data-a="golab" data-v="recv">受取済み一覧</button></div>
  <h2 class="sec" style="margin:32px 0 10px;padding-top:16px;border-top:2px solid var(--ink)">在庫</h2>`}
-function sendLab(){const f=$('labf');if(f?.contentWindow)f.contentWindow.postMessage({type:'zaiko-items',items:items.map(i=>({id:i.id,name:String(i.name),spec:String(i.spec||''),maker:String(i.maker||''),cat:i.cat,unit:String(i.unit||''),stock:total(i)})),cats:Object.keys(CATS)},'*')}
+function sendLab(){const f=$('labf');if(f?.contentWindow)f.contentWindow.postMessage({type:'zaiko-items',items:items.map(i=>({id:i.id,name:String(i.name),spec:String(i.spec||''),maker:String(i.maker||''),cat:i.cat,unit:String(i.unit||''),stock:total(i)})),cats:Object.keys(CATS),ucodes},'*')}
 addEventListener('message',e=>{const f=$('labf');if(!f||e.source!==f.contentWindow)return;const d=e.data||{};
  if(d.type==='lab-ready')sendLab();
+ else if(d.type==='lab-camera'){S.scan();labCam=true;$('dt').textContent='使った材料を読む'}
+ else if(d.type==='lab-beep')beep(!!d.ok);
+ else if(d.type==='lab-rename'&&typeof d.from==='string'&&typeof d.to==='string'){const c={};for(const k in ucodes)if(ucodes[k]?.name===d.from)c[k]={name:d.to};if(Object.keys(c).length)db?.doc('config/usecodes').update({codes:c}).catch(e=>toast(msg(e)))}
  else if(d.type==='lab-save'&&typeof d.name==='string'&&typeof d.text==='string'){const n=d.name.replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,120)||'技工データ';if(!downloads)return copy(d.text);downloads.save({filename:n,data:new Blob([d.text],{type:/\.csv$/.test(n)?'text/csv':'application/json'})}).then(()=>toast('保存しました'),()=>toast('保存を完了できませんでした'))}});
 {const t=()=>{const n=new Date,p=x=>String(x).padStart(2,'0');$('clkt').textContent=p(n.getHours())+':'+p(n.getMinutes())+':'+p(n.getSeconds());$('clk2').textContent=p(n.getHours())+':'+p(n.getMinutes());$('clkd').textContent=`${n.getMonth()+1}月${n.getDate()}日（${'日月火水木金土'[n.getDay()]}）`};t();setInterval(t,1000);{const v=x=>{$('ver').textContent=x?'Ver α'+x:''};v(ls.get('zaiko.ver'));fetch('sw.js',{cache:'no-store'}).then(r=>r.text()).then(x=>{const m=x.match(/zaiko-(\d+)/);if(m){ls.set('zaiko.ver',m[1]);v(m[1])}}).catch(()=>{})}const h=document.querySelector('header'),fit=()=>document.documentElement.style.setProperty('--hh',h.offsetHeight+'px');fit();new ResizeObserver(fit).observe(h)}
 /* ---------- 開始 ---------- */
@@ -809,6 +851,7 @@ async function start(s){
  db.collection('items').onSnapshot(q=>{rawI=q.docs.map(d=>({...d.data(),id:d.id}));remap();
   if(!q.metadata.fromCache){loaded=true;clearTimeout(t);note('')}draw();restore();if(!q.metadata.fromCache){autoSnap();checkLocal()}},dead);
  db.collection('moves').orderBy('at','desc').limit(300).onSnapshot(q=>{moves=q.docs.map(d=>({...d.data(),id:d.id}));if(view==='log'||view==='home')draw()},()=>{});
+ db.doc('config/usecodes').onSnapshot(d=>{ucodes=d.data()?.codes||{};if(view==='lab')sendLab();drawCodes()},()=>{});
  db.doc('config/check').onSnapshot(d=>{chk0=d.data()||null;draw()},()=>{});
  db.doc('config/main').onSnapshot(d=>{applyCfg(d.data());if(!d.metadata?.fromCache)cfgReady=true;draw()},()=>{})}
 window.zaiko={hibc,parseList,parseCode,mergeScan,normDate,parseCSV};
