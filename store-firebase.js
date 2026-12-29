@@ -26,7 +26,7 @@ async function cloudDB(cfg) {
   const app = firebase.initializeApp(cfg); auth = app.auth(); const fs = app.firestore();
   /* 院内のプロキシやセキュリティソフトで常時接続が止められる環境向け。つながらないときアプリが自動でオンにする */
   let lp = false; try { lp = localStorage.getItem('zaiko.lp') === '1'; } catch {}
-  if (lp) fs.settings({ experimentalForceLongPolling: true, merge: true });
+  if (lp) try { fs.settings({ experimentalForceLongPolling: true, experimentalAutoDetectLongPolling: false, merge: true }); } catch (e) { console.warn(e); try { localStorage.removeItem('zaiko.lp'); } catch {} }
   const em = window.FIREBASE_EMULATOR; if (em) { auth.useEmulator('http://' + em.auth, { disableWarnings: true }); fs.useEmulator(...em.fs); }
   await fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
   await login(auth);
