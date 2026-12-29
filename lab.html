@@ -160,14 +160,15 @@ dt{color:var(--sub)}dd{margin:0;font-weight:700}
 .sm{width:44px;padding:0;background:var(--line);color:var(--ink);font-weight:700}.sm:disabled{opacity:.3}
 .sx{width:44px;padding:0;background:none;border:1px solid var(--line);color:var(--red);font-size:20px}.sa{background:none;border:1px dashed var(--sub);color:var(--ink);font-size:14px}.ar .dy span{display:flex;gap:4px;align-items:center;color:var(--ink)}.ar .dy input{width:64px}
 .ar .mt{flex:1 1 220px}.ar select{height:44px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);color:var(--ink)}
+.mcat h3{margin:14px 0 0;padding-bottom:4px;border-bottom:2px solid var(--line);font-size:16px;display:flex;gap:8px;align-items:baseline}.mcat h3 small{font-weight:400;color:var(--sub);font-size:13px}
 .ar .br{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px;min-height:44px}.ar .br input{width:22px;height:22px}
 .mvs{display:flex;gap:4px}.mv{width:44px;padding:0;background:var(--line);color:var(--ink);font-weight:700}.mv:disabled{opacity:.3}
 .del{background:none;color:var(--red);border:1px solid var(--red)}.del.sure{background:var(--red);color:#fff}
 .add{background:#5b6068;color:#fff;font-weight:700;margin-top:10px}
 </style>
-<h2>技工物</h2><p class="hint">並び順は依頼入力の選択肢の順になります。工程は1枠に1つずつ入力し、「＋ 工程を追加」と×で増減、↑↓で順番を入れ替えられます。「標準の材料」を選ぶと、依頼入力でその技工物を選んだときに材料が自動で入ります。「支台歯・ポンティック指定」をオンにすると、部位入力で ○支台歯 とポンティックを分けて選べます。</p>
+<h2>技工物</h2><p class="hint">並び順は依頼入力の選択肢の順になります。工程は1枠に1つずつ入力し、「＋ 工程を追加」と×で増減、↑↓で順番を入れ替えられます。「標準の材料」は在庫帳の分類から選びます。依頼入力でその技工物を選ぶと、材料がその分類に絞られます。「支台歯・ポンティック指定」をオンにすると、部位入力で ○支台歯 とポンティックを分けて選べます。</p>
 <div id="akinds" data-list="kinds"></div><button class="add" data-add="kinds">＋ 技工物を追加</button>
-<h2>材料</h2><p class="hint">並び順は依頼入力の選択肢の順になります。</p>
+<h2>材料</h2><p class="hint">在庫帳の分類ごとに表示します。在庫帳の品目はそのまま使えます（追加・変更は在庫帳で）。在庫帳にない材料は、ここで追加して分類を選んでください。分類そのものの追加・名前・並び順は、在庫帳の「設定 → 高度設定 → 分類」で変えます。</p>
 <div id="amats" data-list="mats"></div><button class="add" data-add="mats">＋ 材料を追加</button>
 <div id="invAdd" hidden style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:12px;padding:12px;border:1px dashed var(--sub);border-radius:10px"><label style="display:grid;gap:2px;font-size:13px;color:var(--sub);flex:1 1 240px">在庫帳の品目から追加<select id="invSel" style="height:44px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);color:var(--ink)"></select></label><button class="add" id="invBtn" style="margin:0">追加</button></div>
 <h2>データの確認と出力</h2><p class="hint">表示する内容と期間を選びます。CSVはExcelでそのまま開けます。「全データをバックアップ」は依頼・受取済み・設定をまとめて保存し、下の読み込み欄から復元できます。</p>
@@ -262,8 +263,9 @@ form .w{grid-column:1/-1}
 {
 const $=i=>document.getElementById(i);
 const ST={new:{n:'新規受付',c:'var(--red)',go:'受け付けて製作開始'},prep:{n:'製作中',c:'var(--blue)',go:'完成 → 検品へ'},ready:{n:'完成・検品',c:'var(--grn)',go:'納品（診療室へ）'}};
-const DEFK={'インレー':['模型','ワックスアップ','埋没・鋳造','研磨'],'FMC（全部金属冠）':['模型','ワックスアップ','埋没・鋳造','研磨'],'CAD/CAM冠':['模型スキャン','設計','ミリング','研磨・調整'],'硬質レジン前装冠':['模型','フレーム','前装','研磨'],'ジルコニアクラウン':['模型スキャン','設計','ミリング・焼結','ステイン・グレーズ'],'ブリッジ':['模型','ワックスアップ','埋没・鋳造','ろう着','研磨'],'TEK（暫間被覆冠）':['模型','製作','研磨'],'義歯修理':['受取確認','修理','研磨'],'義歯（新製）':['個人トレー','咬合床','人工歯排列','重合','研磨'],'ナイトガード':['模型','製作','調整'],'個人トレー':['模型','製作']};
-const DEFD={'TEK（暫間被覆冠）':[0,1],'義歯修理':[0,1],'個人トレー':[1,2],'インレー':[3,7],'FMC（全部金属冠）':[5,9],'CAD/CAM冠':[4,8],'硬質レジン前装冠':[6,10],'ジルコニアクラウン':[6,12],'ブリッジ':[8,14],'義歯（新製）':[10,21],'ナイトガード':[3,7]};
+/* 旧・初期の技工物（Ver 20まで）。手を加えていないものだけ新しい一覧に入れ替えるために残す */
+const OLDK={'インレー':['模型','ワックスアップ','埋没・鋳造','研磨'],'FMC（全部金属冠）':['模型','ワックスアップ','埋没・鋳造','研磨'],'CAD/CAM冠':['模型スキャン','設計','ミリング','研磨・調整'],'硬質レジン前装冠':['模型','フレーム','前装','研磨'],'ジルコニアクラウン':['模型スキャン','設計','ミリング・焼結','ステイン・グレーズ'],'ブリッジ':['模型','ワックスアップ','埋没・鋳造','ろう着','研磨'],'TEK（暫間被覆冠）':['模型','製作','研磨'],'義歯修理':['受取確認','修理','研磨'],'義歯（新製）':['個人トレー','咬合床','人工歯排列','重合','研磨'],'ナイトガード':['模型','製作','調整'],'個人トレー':['模型','製作']};
+const OLDD={'TEK（暫間被覆冠）':[0,1],'義歯修理':[0,1],'個人トレー':[1,2],'インレー':[3,7],'FMC（全部金属冠）':[5,9],'CAD/CAM冠':[4,8],'硬質レジン前装冠':[6,10],'ジルコニアクラウン':[6,12],'ブリッジ':[8,14],'義歯（新製）':[10,21],'ナイトガード':[3,7]};
 const SHADE=['—','A1','A2','A3','A3.5','B2','C2'];
 const DEFM=['金銀パラジウム合金','CAD/CAMブロック','硬質レジン','ジルコニア','常温重合レジン','熱可塑性シート'];
 const r=a=>a[Math.floor(Math.random()*a.length)];
@@ -273,8 +275,16 @@ const sod=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
 const dayIdx=t=>Math.round((sod(t)-sod(Date.now()))/D);
 let S={orders:[],done:[],seq:1},hist=[],sound=false,q='',lf='all',df='all',tab='prep';
 try{const d=JSON.parse(localStorage.getItem('lab-v3'));if(d&&d.orders)S=d}catch(e){}
-const defCfg=()=>({kinds:Object.keys(DEFK).map(n=>({n,steps:DEFK[n],d:DEFD[n]||[2,7],br:n=='ブリッジ'})),mats:DEFM.slice()});
-if(!S.cfg)S.cfg=defCfg();
+/* 初期の技工物：[名称, 工程, 標準日数, 標準の材料の分類] */
+const PRS=['模型作り','プレス','カット・研磨'],IMP=['模型作り','咬合器装着','スキャン','アバットメント設計','外注','調整・スキャン','クラウン設計','削り出し','焼成','調整・色付け'];
+const NEWK=[['保CAD',['模型作り','設計','削り出し','調整・研磨'],[4,8],'ジルコニア・CAD/CAM'],['ナイトガード',PRS,[3,7],'成形用シート'],['リテーナー',PRS,[3,7],'成形用シート'],['ホワイトニングトレー',PRS,[3,7],'成形用シート'],['スプリント',['模型作り','レジン盛り or プレス','研磨'],[5,10],'床用レジン'],['床装置',['模型作り','クラスプ','レジン盛り','研磨'],[7,14],'床用レジン'],['インプラント 審美部位',IMP,[14,28],'ジルコニア・CAD/CAM'],['インプラント 大臼歯',IMP,[14,28],'ジルコニア・CAD/CAM'],['インプラントガイド',['模型作り','スキャン','設計','製作'],[7,14],'']];
+const newKinds=()=>[...NEWK.map(([n,st,d,c])=>({n,steps:st.slice(),d:d.slice(),br:false,...(c?{m:'cat:'+c}:{})})),{n:'ブリッジ',steps:OLDK['ブリッジ'].slice(),d:[8,14],br:true}];
+const defCfg=()=>({kv:2,kinds:newKinds(),mats:DEFM.slice()});
+/* 前の版の設定を新しい一覧へ。自分で直した・追加した技工物は残す */
+function upCfg(c){if(c.kv>=2)return false;const same=k=>OLDK[k.n]&&!k.m&&JSON.stringify([k.steps,k.d,!!k.br])===JSON.stringify([OLDK[k.n],OLDD[k.n]||[2,7],k.n=='ブリッジ']);
+ const keep=c.kinds.filter(k=>!same(k)),have=new Set(keep.map(k=>k.n));c.kinds=[...newKinds().filter(k=>!have.has(k.n)),...keep];c.kv=2;return true}
+if(!S.cfg)S.cfg=defCfg();upCfg(S.cfg);
+var INVC=['石膏','埋没材','ワックス','歯科用合金','ジルコニア・CAD/CAM','陶材・ステイン','歯冠用レジン','床用レジン','人工歯','分離材・接着材','研磨材・バー','3Dプリント材料','成形用シート','印象材','衛生・消耗品','その他'],OWNCAT='分類なし',MATC={'金銀パラジウム合金':'歯科用合金','CAD/CAMブロック':'ジルコニア・CAD/CAM','硬質レジン':'歯冠用レジン','ジルコニア':'ジルコニア・CAD/CAM','常温重合レジン':'床用レジン','熱可塑性シート':'成形用シート'};
 const KO=n=>S.cfg.kinds.find(k=>k.n==n);
 var INV=null;const invLabel=i=>i.name+(i.spec?' '+i.spec:'');
 var SYNC=null;const newK=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -283,7 +293,7 @@ const saveLocal=()=>{try{localStorage.setItem('lab-v3',JSON.stringify(S))}catch(
 const save=()=>{saveLocal();SYNC?.push()};
 const nextNo=()=>{const m=Math.max(S.seq-1,0,...S.orders.map(o=>+o.id||0),...S.done.map(o=>+o.id||0));S.seq=m+2;return m+1};
 const steps=k=>(KO(k)?.steps.length?KO(k).steps:['製作']).map(n=>({n,ok:false}));
-function dueFor(k){const[a,b]=KO(k)?.d||[2,7],d=new Date(Date.now()+(a+Math.floor(Math.random()*(b-a+1)))*D);d.setHours(r([9,10,13,15]),r([0,30]),0,0);return d.getTime()}
+function dueFor(k){const[a,b]=KO(k)?.d||[2,7],d=new Date(Date.now()+b*D);d.setHours(10,0,0,0);return Math.max(d.getTime(),Date.now()+2*H)}
 function make(o){const kind=o.kind||r(S.cfg.kinds).n;return Object.assign({id:nextNo(),k:newK(),name:'',pid:'',kind,site:'',shade:'—',mat:'',memo:'',urg:false,st:'new',at:Date.now(),due:dueFor(kind),steps:steps(kind)},o)}
 
 const fmt=t=>new Date(t).toLocaleString('ja-JP',{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
@@ -358,7 +368,7 @@ $('hist').onclick=()=>location.hash='recv';
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.dlg').classList.remove('open'));
 const opt=(id,a)=>$(id).innerHTML=a.map(x=>`<option>${esc(x)}</option>`).join('');
 opt('f_shade',SHADE);
-function fillOpts(){const k=$('f_kind').value,m=$('f_mat').value;opt('f_kind',S.cfg.kinds.map(x=>x.n));if(KO(k))$('f_kind').value=k;matOpts(m);if(!m)matDefault();drawTC()}
+function fillOpts(){const k=$('f_kind').value,m=$('f_mat').value;opt('f_kind',S.cfg.kinds.map(x=>x.n));if(KO(k))$('f_kind').value=k;matOpts(m);if(!m&&!$('f_cat').value)matDefault();drawTC()}
 /* 歯式入力：ブリッジ系はタップで ○支台歯 → ポンティック → 解除 */
 const sel=new Map(),Q={UR:'右上',UL:'左上',LR:'右下',LL:'左下'},CIR='①②③④⑤⑥⑦⑧',N8=[1,2,3,4,5,6,7,8];
 const isBr=()=>!!KO($('f_kind').value)?.br;
@@ -374,19 +384,21 @@ document.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const j=b.datase
 fillOpts();
 /* 管理者設定 */
 function renderAdmin(){const mv=(i,n)=>`<div class="mvs"><button class="mv" data-mv="${i}" data-d="-1" ${i==0?'disabled':''} aria-label="上へ">↑</button><button class="mv" data-mv="${i}" data-d="1" ${i==n-1?'disabled':''} aria-label="下へ">↓</button></div>`,K=S.cfg.kinds,M=S.cfg.mats;
- $('akinds').innerHTML=K.map((k,i)=>`<div class="ar" data-i="${i}">${mv(i,K.length)}<label class="nm">名称<input data-k="n" value="${esc(k.n)}"></label><label class="dy">標準日数<span><input data-k="d0" type="number" min="0" inputmode="numeric" value="${k.d[0]}">〜<input data-k="d1" type="number" min="0" inputmode="numeric" value="${k.d[1]}">日</span></label><div class="sp"><span class="hint" style="margin:0">工程（上から順）</span><ol class="stl">${k.steps.map((t,j)=>`<li><span class="sn">${j+1}</span><input data-k="step" data-s="${j}" value="${esc(t)}" aria-label="工程${j+1}"><button type="button" class="sm" data-sup="${j}" ${j?'':'disabled'} aria-label="工程${j+1}を上へ">↑</button><button type="button" class="sm" data-sdn="${j}" ${j==k.steps.length-1?'disabled':''} aria-label="工程${j+1}を下へ">↓</button><button type="button" class="sx" data-sdel="${j}" aria-label="工程${j+1}を削除">×</button></li>`).join('')}</ol><button type="button" class="sa" data-sadd="${i}">＋ 工程を追加</button></div><label class="mt">標準の材料<select data-k="mat">${matChoices(k.m)}</select></label><label class="br"><input type="checkbox" data-k="br" ${k.br?'checked':''}>支台歯・ポンティック指定</label><button class="del" data-del="${i}">削除</button></div>`).join('');
- $('amats').innerHTML=M.map((m,i)=>`<div class="ar" data-i="${i}">${mv(i,M.length)}<label class="nm">名称<input data-k="m" value="${esc(m)}"></label>${(S.cfg.matLink||{})[m]?'<span class="hint" style="align-self:center">在庫帳と連動</span>':''}<button class="del" data-del="${i}">削除</button></div>`).join('');renderInv();renderData();renderPin();renderErase()}
+ $('akinds').innerHTML=K.map((k,i)=>`<div class="ar" data-i="${i}">${mv(i,K.length)}<label class="nm">名称<input data-k="n" value="${esc(k.n)}"></label><label class="dy">標準日数<span><input data-k="d0" type="number" min="0" inputmode="numeric" value="${k.d[0]}">〜<input data-k="d1" type="number" min="0" inputmode="numeric" value="${k.d[1]}">日</span></label><div class="sp"><span class="hint" style="margin:0">工程（上から順）</span><ol class="stl">${k.steps.map((t,j)=>`<li><span class="sn">${j+1}</span><input data-k="step" data-s="${j}" value="${esc(t)}" aria-label="工程${j+1}"><button type="button" class="sm" data-sup="${j}" ${j?'':'disabled'} aria-label="工程${j+1}を上へ">↑</button><button type="button" class="sm" data-sdn="${j}" ${j==k.steps.length-1?'disabled':''} aria-label="工程${j+1}を下へ">↓</button><button type="button" class="sx" data-sdel="${j}" aria-label="工程${j+1}を削除">×</button></li>`).join('')}</ol><button type="button" class="sa" data-sadd="${i}">＋ 工程を追加</button></div><label class="mt">標準の材料（分類）<select data-k="mat">${matChoices(k.m)}</select></label><label class="br"><input type="checkbox" data-k="br" ${k.br?'checked':''}>支台歯・ポンティック指定</label><button class="del" data-del="${i}">削除</button></div>`).join('');
+ const inv=matList().filter(x=>x.v.startsWith('id:')),cs=[...new Set([...INVC,...M.map(ownCat),...inv.map(x=>x.c)])].sort((a,b)=>catOrder(a)-catOrder(b));
+ $('amats').innerHTML=cs.map(c=>{const G=M.map((m,i)=>[m,i]).filter(([m])=>ownCat(m)==c),V=inv.filter(x=>x.c==c);return`<section class="mcat"><h3>${esc(c)}<small>${G.length+V.length}件</small></h3>${V.length?`<p class="hint">在庫帳：${V.map(x=>esc(x.t)).join('、')}</p>`:''}${G.map(([m,i],k)=>{const l=(S.cfg.matLink||{})[m];return`<div class="ar" data-i="${i}">${mv(i,M.length).replace(/disabled/g,'').replace('data-d="-1"','data-d="-1" '+(k?'':'disabled')).replace('data-d="1"','data-d="1" '+(k<G.length-1?'':'disabled'))}<label class="nm">名称<input data-k="m" value="${esc(m)}"></label>${l?'<span class="hint" style="align-self:center">在庫帳と連動</span>':`<label class="mt">分類<select data-k="mc">${[...new Set([...INVC,OWNCAT,c])].map(x=>`<option ${x==c?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`}<button class="del" data-del="${i}">削除</button></div>`}).join('')}</section>`}).join('');renderInv();renderData();renderPin();renderErase()}
 const cfgDone=()=>{save();fillOpts()};
 $('admin').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const box=b.closest('[data-list]'),A=box&&S.cfg[box.dataset.list];
- if(b.dataset.mv){const i=+b.dataset.mv,j=i+ +b.dataset.d;push();[A[i],A[j]]=[A[j],A[i]];cfgDone();renderAdmin()}
- else if(b.dataset.del){if(A.length<2)return toast('最後の1件は削除できません');if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='本当に削除';return}push();const gone=A.splice(+b.dataset.del,1)[0];if(box.dataset.list=='mats'&&S.cfg.matLink)delete S.cfg.matLink[gone];cfgDone();renderAdmin()}
+ if(b.dataset.mv){const i=+b.dataset.mv,st=+b.dataset.d;let j=i+st;if(box.dataset.list=='mats')while(A[j]!=null&&ownCat(A[j])!=ownCat(A[i]))j+=st;if(A[j]==null)return;push();[A[i],A[j]]=[A[j],A[i]];cfgDone();renderAdmin()}
+ else if(b.dataset.del){if(A.length<2&&box.dataset.list!='mats')return toast('最後の1件は削除できません');if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='本当に削除';return}push();const gone=A.splice(+b.dataset.del,1)[0];if(box.dataset.list=='mats'){delete S.cfg.matLink?.[gone];delete S.cfg.matCat?.[gone]}cfgDone();renderAdmin()}
  else if(b.dataset.sadd!=null){const o=S.cfg.kinds[+b.dataset.sadd];push();o.steps.push('新しい工程');cfgDone();renderAdmin();const l=document.querySelectorAll(`#akinds .ar[data-i="${b.dataset.sadd}"] .stl input`);l[l.length-1].select()}
  else if(b.dataset.sup!=null||b.dataset.sdn!=null){const o=S.cfg.kinds[+b.closest('.ar').dataset.i],j=+(b.dataset.sup??b.dataset.sdn),t=b.dataset.sup!=null?j-1:j+1;if(t<0||t>=o.steps.length)return;push();[o.steps[j],o.steps[t]]=[o.steps[t],o.steps[j]];cfgDone();renderAdmin();document.querySelector(`#akinds .ar[data-i="${b.closest('.ar')?.dataset.i??''}"]`);const bt=document.querySelectorAll(`#akinds .ar`)[S.cfg.kinds.indexOf(o)]?.querySelector(`[data-${b.dataset.sup!=null?'sup':'sdn'}="${t}"]`);bt&&!bt.disabled&&bt.focus()}
  else if(b.dataset.sdel!=null){const o=S.cfg.kinds[+b.closest('.ar').dataset.i];if(o.steps.length<2)return toast('工程は1つ以上必要です');push();o.steps.splice(+b.dataset.sdel,1);cfgDone();renderAdmin()}
  else if(b.dataset.add){push();const l=b.dataset.add;if(l=='kinds')S.cfg.kinds.push({n:'新しい技工物'+(S.cfg.kinds.length+1),steps:['製作'],d:[3,7],br:false});else S.cfg.mats.push('新しい材料'+(S.cfg.mats.length+1));cfgDone();renderAdmin();const last=document.querySelector(`#a${l} .ar:last-child input`);last&&last.focus()}
- else if(b.dataset.reset){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='本当に戻す';return}push();S.cfg=defCfg();cfgDone();renderAdmin();b.classList.remove('sure');b.textContent='設定を初期状態に戻す';toast('初期設定に戻しました')}});
+ else if(b.dataset.reset){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='本当に戻す';return}push();{const p=S.cfg.adminPin;S.cfg=defCfg();if(p)S.cfg.adminPin=p}cfgDone();renderAdmin();b.classList.remove('sure');b.textContent='設定を初期状態に戻す';toast('初期設定に戻しました')}});
 $('admin').addEventListener('change',e=>{const c=e.target,k=c.dataset.k;if(!k)return;const box=c.closest('[data-list]'),i=+c.closest('.ar').dataset.i;push();
- if(box.dataset.list=='mats'){const v=c.value.trim();if(!v||S.cfg.mats.some((m,j)=>m==v&&j!=i)){toast('空欄・重複はできません');c.value=S.cfg.mats[i];return}const lk=S.cfg.matLink||{},o=S.cfg.mats[i];if(lk[o]){lk[v]=lk[o];delete lk[o]}S.cfg.mats[i]=v}
+ if(k=='mc'){(S.cfg.matCat??={})[S.cfg.mats[i]]=c.value;cfgDone();renderAdmin();return toast('分類を変えました')}
+ if(box.dataset.list=='mats'){const v=c.value.trim();if(!v||S.cfg.mats.some((m,j)=>m==v&&j!=i)){toast('空欄・重複はできません');c.value=S.cfg.mats[i];return}const lk=S.cfg.matLink||{},o=S.cfg.mats[i];if(lk[o]){lk[v]=lk[o];delete lk[o]}const oc=ownCat(o);delete S.cfg.matCat?.[o];if(!lk[v])(S.cfg.matCat??={})[v]=oc;S.cfg.mats[i]=v}
  else{const o=S.cfg.kinds[i];
   if(k=='n'){const v=c.value.trim();if(!v||S.cfg.kinds.some((x,j)=>x.n==v&&j!=i)){toast('空欄・重複はできません');c.value=o.n;return}o.n=v}
   else if(k=='d0'||k=='d1'){o.d[k=='d0'?0:1]=Math.max(0,+c.value||0);if(o.d[0]>o.d[1])o.d=[o.d[1],o.d[0]];renderAdmin()}
@@ -394,15 +406,15 @@ $('admin').addEventListener('change',e=>{const c=e.target,k=c.dataset.k;if(!k)re
   else if(k=='br')o.br=c.checked;else if(k=='mat'){if(c.value)o.m=c.value;else delete o.m}}
  cfgDone();toast('保存しました')});
 /* 設定の出力・読み込み */
-const cfgJSON=()=>JSON.stringify({format:'dental-lab-settings',version:1,exportedAt:new Date().toLocaleString('ja-JP'),kinds:S.cfg.kinds.map(k=>({name:k.n,days:k.d,steps:k.steps,bridge:k.br,material:k.m||''})),materials:S.cfg.mats,materialLinks:S.cfg.matLink||{}},null,2);
+const cfgJSON=()=>JSON.stringify({format:'dental-lab-settings',version:1,exportedAt:new Date().toLocaleString('ja-JP'),kinds:S.cfg.kinds.map(k=>({name:k.n,days:k.d,steps:k.steps,bridge:k.br,material:k.m||''})),materials:S.cfg.mats,materialLinks:S.cfg.matLink||{},materialCategories:Object.fromEntries(S.cfg.mats.map(x=>[x,ownCat(x)]))},null,2);
 $('expBtn').onclick=()=>{$('cfgTxt').value=cfgJSON();toast('設定を出力しました')};
 $('cpBtn').onclick=async()=>{if(!$('cfgTxt').value)$('cfgTxt').value=cfgJSON();try{await navigator.clipboard.writeText($('cfgTxt').value);toast('コピーしました')}catch(e){$('cfgTxt').select();toast('選択しました。コピーしてください')}};
 $('impFile').onchange=async e=>{const f=e.target.files[0];if(f)$('impTxt').value=await f.text()};
 $('impBtn').onclick=()=>{let d;try{d=JSON.parse($('impTxt').value)}catch(e){return toast('JSONの形式が正しくありません')}
  if(d&&d.format=='dental-lab-backup'&&Array.isArray(d.orders)){push();S={orders:d.orders,done:Array.isArray(d.done)?d.done:[],seq:+d.seq||2401,cfg:d.cfg&&d.cfg.kinds?d.cfg:defCfg()};cfgDone();renderAdmin();$('impTxt').value='';$('impFile').value='';return toast(`復元しました（進行中${S.orders.length}件・受取済み${S.done.length}件）`)}
- const ok=d&&d.format=='dental-lab-settings'&&Array.isArray(d.kinds)&&d.kinds.length&&Array.isArray(d.materials)&&d.materials.length&&d.kinds.every(k=>typeof k.name=='string'&&k.name.trim());
+ const ok=d&&d.format=='dental-lab-settings'&&Array.isArray(d.kinds)&&d.kinds.length&&Array.isArray(d.materials)&&d.kinds.every(k=>typeof k.name=='string'&&k.name.trim());
  if(!ok)return toast('この設定ファイルは読み込めません');
- push();S.cfg={kinds:d.kinds.map(k=>({n:String(k.name).trim(),d:Array.isArray(k.days)?[+k.days[0]||0,+k.days[1]||0].sort((a,b)=>a-b):[2,7],steps:Array.isArray(k.steps)&&k.steps.length?k.steps.map(String):['製作'],br:!!k.bridge,...(typeof k.material=='string'&&k.material?{m:k.material}:{})})),mats:d.materials.map(String),matLink:d.materialLinks&&typeof d.materialLinks=='object'?d.materialLinks:{}};
+ push();const pin0=S.cfg.adminPin;S.cfg={kv:2,...(pin0?{adminPin:pin0}:{}),kinds:d.kinds.map(k=>({n:String(k.name).trim(),d:Array.isArray(k.days)?[+k.days[0]||0,+k.days[1]||0].sort((a,b)=>a-b):[2,7],steps:Array.isArray(k.steps)&&k.steps.length?k.steps.map(String):['製作'],br:!!k.bridge,...(typeof k.material=='string'&&k.material?{m:k.material}:{})})),mats:d.materials.map(String),matLink:d.materialLinks&&typeof d.materialLinks=='object'?d.materialLinks:{},matCat:d.materialCategories&&typeof d.materialCategories=='object'?d.materialCategories:{}};
  cfgDone();renderAdmin();$('impTxt').value='';$('impFile').value='';toast(`読み込みました（技工物${S.cfg.kinds.length}件・材料${S.cfg.mats.length}件）`)};
 /* 受取済み一覧 */
 let rf='d30';
@@ -428,7 +440,7 @@ function dataset(){const O=S.orders.filter(o=>inPer(o.at)),A=[...O,...S.done.fil
  if(dset=='orders')return{t:'進行中の依頼',h:['状態',...BH,'使った材料','備考'],r:O.sort((a,b)=>a.due-b.due).map(o=>[ST[o.st].n,...base(o),useTxt(o),o.memo])};
  if(dset=='done')return{t:'受取済み',h:['区分',...BH,'受取日時','製作日数','納期遅れ','使った材料','備考'],r:Dn.map(o=>[o.cancel?'キャンセル':'受取',...base(o),ymd(o.end),o.cancel?'':((o.end-o.at)/D).toFixed(1),!o.cancel&&o.end>o.due?'○':'',useTxt(o),o.memo])};
  if(dset=='kind')return{t:'技工物別集計',h:['技工物',...GH],r:grp(S.cfg.kinds.map(k=>k.n),o=>o.kind)};
- if(dset=='mat')return{t:'材料別集計',h:['材料',...GH],r:grp(S.cfg.mats.slice(),o=>o.mat)};
+ if(dset=='mat'){const ml=matList(),key=o=>{const x=ml.find(x=>o.matId?x.id==o.matId:x.t==o.mat);return(x?.c||o.mcat||OWNCAT)+'\t'+(o.mat&&o.mat!=o.mcat?o.mat:o.mat?'（品目の指定なし）':'（材料なし）')};return{t:'材料別集計',h:['分類','材料',...GH],r:grp([],key).map(([k,...z])=>[...k.split('\t'),...z]).sort((a,b)=>catOrder(a[0])-catOrder(b[0])||b[2]-a[2])}}
  const mk=o=>{const d=new Date(o.at);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'};
  return{t:'月別集計',h:['月',...GH],r:grp([],mk).sort((a,b)=>{const f=s=>s.replace(/年(\d)月/,'年0$1月');return f(b[0]).localeCompare(f(a[0]))})}}
 function renderData(){const DS=[['orders','進行中の依頼'],['done','受取済み'],['kind','技工物別'],['mat','材料別'],['month','月別']];
@@ -464,10 +476,9 @@ $('ersQ').oninput=renderErase;
 $('ersList').addEventListener('click',e=>{const b=e.target.closest('[data-ers]');if(!b)return;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='本当に抹消（戻せません）';return}
  const r=b.closest('.ar'),k=r.dataset.k,id=+r.dataset.id,hit=o=>k?o.k===k:o.id===id;S.orders=S.orders.filter(o=>!hit(o));S.done=S.done.filter(o=>!hit(o));hist.length=0;save();renderErase();toast(`No.${id} を抹消しました`)});
 /* 技工物ごとの標準の材料。値は依頼入力の材料の選択肢と同じ（自分の一覧の名前、または在庫帳の品目 id:...） */
-function matChoices(cur){const lk=S.cfg.matLink||{},used=new Set(Object.values(lk)),own=S.cfg.mats.map(x=>[x,x]),inv=(INV||[]).filter(i=>!used.has(i.id)&&!S.cfg.mats.includes(invLabel(i))).map(i=>['id:'+i.id,invLabel(i)]);
- const has=[...own,...inv].some(([v])=>v==cur),o=([v,t])=>`<option value="${esc(v)}" ${v==cur?'selected':''}>${esc(t)}</option>`;
- return`<option value="">指定なし</option>${own.map(o).join('')}${inv.length?`<optgroup label="在庫帳から">${inv.map(o).join('')}</optgroup>`:''}${cur&&!has?`<option value="${esc(cur)}" selected>（今は選べない材料）</option>`:''}`}
-function matDefault(){const m=KO($('f_kind').value)?.m;if(!m)return;const x=matList().find(x=>x.v==m);if(x&&$('f_cat').value&&$('f_cat').value!=x.c){$('f_cat').value=x.c;matOpts(m)}if([...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
+function matChoices(cur){const cs=INVC.includes(String(cur||'').slice(4))||!String(cur||'').startsWith('cat:')?INVC:[...INVC,cur.slice(4)],it=cur&&!cur.startsWith('cat:')?matList().find(x=>x.v==cur):null;
+ return`<option value="">指定なし</option>${cs.map(c=>`<option value="cat:${esc(c)}" ${'cat:'+c==cur?'selected':''}>${esc(c)}</option>`).join('')}${cur&&!cur.startsWith('cat:')?`<option value="${esc(cur)}" selected>品目：${esc(it?it.t:'今は選べない材料')}</option>`:''}`}
+function matDefault(){const m=KO($('f_kind').value)?.m;if(!m)return;if(m.startsWith('cat:')){const c=m.slice(4);if([...$('f_cat').options].some(o=>o.value==c)){$('f_cat').value=c;matOpts('')}return}const x=matList().find(x=>x.v==m);if(x&&$('f_cat').value&&$('f_cat').value!=x.c){$('f_cat').value=x.c;matOpts(m)}if([...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
 /* 使った材料の記録（依頼ごと）。在庫の数は変えず、記録だけを残す */
 const useTxt=o=>(o.use||[]).map(u=>`${u.name}×${u.q}${u.unit||''}`).join('、');
 function useBox(o){const L=matList(),def=o.matId?'id:'+o.matId:L.find(x=>x.t==o.mat)?.v||'';
@@ -479,19 +490,20 @@ $('lab').addEventListener('click',e=>{const a=e.target.closest('[data-uadd]'),d=
  push();(o.use??=[]).push({id:x.id,name:x.t,q:Math.round(q*100)/100,unit:x.unit,cat:x.c,at:Date.now()});save();render();toast(`${x.t} ×${q} を記録しました`)},true);
 /* 在庫帳との連動（統合版で親ページから品目を受け取る） */
 const matId=()=>{const v=$('f_mat').value;return v.startsWith('id:')?v.slice(3):(S.cfg.matLink||{})[v]||''};
-const matName=()=>{const id=matId();if(id){const i=INV?.find(x=>x.id==id);return i?invLabel(i):''}return $('f_mat').value};
+const matName=()=>{const id=matId();if(id){const i=INV?.find(x=>x.id==id);return i?invLabel(i):''}return $('f_mat').value||$('f_cat').value};
+const matCatOf=()=>matList().find(x=>x.v==$('f_mat').value)?.c||$('f_cat').value;
 /* 材料の選択肢。在庫帳の分類ごとにまとめ、「材料の分類」で絞り込む */
-var INVC=[],OWNCAT='技工指示の材料（在庫帳にない）';
+function ownCat(x){const i=(INV||[]).find(i=>i.id==(S.cfg.matLink||{})[x]),c=i?i.cat||'その他':(S.cfg.matCat||{})[x]||MATC[x];return c&&INVC.includes(c)?c:OWNCAT}
 function matList(){const lk=S.cfg.matLink||{},used=new Set(Object.values(lk)),byId=id=>(INV||[]).find(i=>i.id==id);
- const own=S.cfg.mats.map(x=>{const i=lk[x]&&byId(lk[x]);return{v:x,t:x,c:i?i.cat||'その他':OWNCAT,id:i?i.id:'',unit:i?.unit||''}});
+ const own=S.cfg.mats.map(x=>{const i=lk[x]&&byId(lk[x]);return{v:x,t:x,c:ownCat(x),id:i?i.id:'',unit:i?.unit||''}});
  const inv=(INV||[]).filter(i=>!used.has(i.id)&&!S.cfg.mats.includes(invLabel(i))).map(i=>({v:'id:'+i.id,t:invLabel(i),c:i.cat||'その他',id:i.id,unit:i.unit||''}));return[...own,...inv]}
 function catOrder(c){const k=INVC.indexOf(c);return c==OWNCAT?1e6:k<0?1e5:k}
 function catsOf(L){return[...new Set(L.map(x=>x.c))].sort((a,b)=>catOrder(a)-catOrder(b))}
 function groupOpts(L,cur){return catsOf(L).map(c=>`<optgroup label="${esc(c)}">${L.filter(x=>x.c==c).map(x=>`<option value="${esc(x.v)}" ${x.v==cur?'selected':''}>${esc(x.t)}</option>`).join('')}</optgroup>`).join('')}
-function matOpts(m){const L=matList(),cs=catsOf(L),cc=$('f_cat').value;$('f_cat').innerHTML='<option value="">すべての分類</option>'+cs.map(c=>`<option ${c==cc?'selected':''}>${esc(c)}</option>`).join('');
- const v=$('f_cat').value,F=v?L.filter(x=>x.c==v):L;$('f_mat').innerHTML='<option value="">（材料なし）</option>'+groupOpts(F,m);if([...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
+function matOpts(m){const L=matList(),cs=[...new Set([...INVC,...catsOf(L)])].sort((a,b)=>catOrder(a)-catOrder(b)),cc=$('f_cat').value;$('f_cat').innerHTML='<option value="">すべての分類</option>'+cs.map(c=>`<option ${c==cc?'selected':''}>${esc(c)}</option>`).join('');
+ const v=$('f_cat').value,F=v?L.filter(x=>x.c==v):L;$('f_mat').innerHTML=`<option value="">${v?'（品目は選ばない）':'（材料なし）'}</option>`+groupOpts(F,m);if([...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
 $('f_cat').onchange=()=>matOpts($('f_mat').value);
-let invK='';addEventListener('message',e=>{if(parent===window||e.source!==parent)return;const d=e.data||{};if(d.type==='zaiko-items'&&Array.isArray(d.items)){const n=JSON.stringify([d.items,d.cats]);if(n===invK)return;invK=n;INVC=Array.isArray(d.cats)?d.cats.map(String):[];INV=d.items.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string');fillOpts();if(page=='admin')renderAdmin()}});
+let invK='';addEventListener('message',e=>{if(parent===window||e.source!==parent)return;const d=e.data||{};if(d.type==='zaiko-items'&&Array.isArray(d.items)){const n=JSON.stringify([d.items,d.cats]);if(n===invK)return;invK=n;if(Array.isArray(d.cats)&&d.cats.length)INVC=d.cats.map(String);INV=d.items.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string');fillOpts();if(page=='admin')renderAdmin()}});
 if(parent!==window)parent.postMessage({type:'lab-ready'},'*');
 function renderInv(){const b=$('invAdd'),lk=S.cfg.matLink||{},used=new Set(Object.values(lk)),rest=(INV||[]).filter(i=>!used.has(i.id)&&!S.cfg.mats.includes(invLabel(i)));b.hidden=!INV?.length;b.style.display=INV?.length?'flex':'none';
  $('invSel').innerHTML=rest.length?rest.map(i=>`<option value="${esc(i.id)}">${esc((i.cat?i.cat+'｜':'')+invLabel(i))}</option>`).join(''):'<option value="">追加できる品目はありません</option>';$('invBtn').disabled=!rest.length}
@@ -500,10 +512,10 @@ const loc=t=>new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().sli
 function setDue(n){const d=new Date(sod(Date.now())+n*D);d.setHours(n==0?Math.min(new Date().getHours()+3,18):10,0,0,0);$('f_due').value=loc(d.getTime())}
 $('dq').innerHTML=[['当日',0],['翌日',1],['3日後',3],['1週間後',7],['2週間後',14]].map(([l,n])=>`<button type="button" data-n="${n}">${l}</button>`).join('')+'<button type="button" data-n="std">種類の標準日数</button>';
 $('dq').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.n=='std')$('f_due').value=loc(dueFor($('f_kind').value));else setDue(+b.dataset.n)};
-$('f_kind').onchange=()=>{$('f_due').value=loc(dueFor($('f_kind').value));matDefault();drawTC()};
+$('f_kind').onchange=()=>{$('f_due').value=loc(dueFor($('f_kind').value));$('f_cat').value='';matOpts('');matDefault();drawTC()};
 $('f_due').value=loc(dueFor($('f_kind').value));
-$('f').onsubmit=e=>{e.preventDefault();if(!sel.size)return toast('部位を選んでください');if(isBr()&&![...sel.values()].includes('a'))return toast('支台歯（○）を選んでください');push();const o=make({name:$('f_name').value.trim(),pid:$('f_pid').value.trim(),kind:$('f_kind').value,site:siteText(),shade:$('f_shade').value,mat:matName(),matId:matId(),memo:$('f_memo').value.trim(),urg:$('f_urg').checked,due:new Date($('f_due').value).getTime()});
- S.orders.push(o);save();e.target.reset();sel.clear();fillOpts();$('f_due').value=loc(dueFor($('f_kind').value));tab='prep';render();beep();toast(`No.${o.id} を技工所へ送信しました`)};
+$('f').onsubmit=e=>{e.preventDefault();if(!sel.size)return toast('部位を選んでください');if(isBr()&&![...sel.values()].includes('a'))return toast('支台歯（○）を選んでください');push();const o=make({name:$('f_name').value.trim(),pid:$('f_pid').value.trim(),kind:$('f_kind').value,site:siteText(),shade:$('f_shade').value,mat:matName(),matId:matId(),mcat:matCatOf(),memo:$('f_memo').value.trim(),urg:$('f_urg').checked,due:new Date($('f_due').value).getTime()});
+ S.orders.push(o);save();e.target.reset();$('f_cat').value='';$('f_mat').value='';sel.clear();fillOpts();$('f_due').value=loc(dueFor($('f_kind').value));tab='prep';render();beep();toast(`No.${o.id} を技工所へ送信しました`)};
 let ac;$('snd').onclick=()=>{sound=!sound;$('snd').textContent='🔔 通知音 '+(sound?'ON':'OFF');$('snd').classList.toggle('on',sound);try{ac=ac||new AudioContext();ac.resume();if(sound)beep()}catch(e){}};
 function beep(){if(!sound||!ac)return;[880,1175].forEach((f,k)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.2,ac.currentTime+k*.18);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+k*.18+.3);o.connect(g).connect(ac.destination);o.start(ac.currentTime+k*.18);o.stop(ac.currentTime+k*.18+.3)})}
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2400)}
@@ -539,13 +551,13 @@ async function startSync(){
     const s=crypto.getRandomValues(new Uint8Array(16)),k=await derive(a.pass,s),nd={v:1,salt:B64.to(s),check:await enc(k,CHECK),at:new Date().toISOString()};await db.doc('config/labkey').set(nd);kd=nd;key=k}
    else{const k=await derive(a.pass,B64.from(kd.salt));if(await ok(k))key=k;else{msg='パスワードが違います';continue}}
    if(a.remember)try{localStorage.setItem('lab-key',JSON.stringify({salt:kd.salt,raw:B64.to(await crypto.subtle.exportKey('raw',key))}))}catch(e){}}
-  const sent=new Map,all=()=>[...S.orders.map(o=>['orders',o]),...S.done.map(o=>['done',o])];let cfgSent='',busy=false,more=false,ready=false,chain=Promise.resolve();
+  const sent=new Map,all=()=>[...S.orders.map(o=>['orders',o]),...S.done.map(o=>['done',o])];let cfgSent='',cfgSeen=false,busy=false,more=false,ready=false,chain=Promise.resolve();
   SYNC={async push(){if(!ready)return;if(busy){more=true;return}busy=true;try{do{more=false;let add=false;
     for(const[l,o]of all()){if(!o.k){o.k=newK();add=true}const t=JSON.stringify([l,o]);if(sent.get(o.k)===t)continue;await db.doc('lab/'+o.k).set({v:1,...await enc(key,{l,o}),at:new Date().toISOString()});sent.set(o.k,t)}
     const keep=new Set(all().map(([,o])=>o.k));for(const k of[...sent.keys()])if(!keep.has(k)){await db.doc('lab/'+k).delete();sent.delete(k)}
-    const c=JSON.stringify({cfg:S.cfg,seq:S.seq});if(c!==cfgSent){await db.doc('config/lab').set(JSON.parse(c));cfgSent=c}if(add)saveLocal()}while(more)}
+    const c=JSON.stringify({cfg:S.cfg,seq:S.seq});if(cfgSeen&&c!==cfgSent){await db.doc('config/lab').set(JSON.parse(c));cfgSent=c}if(add)saveLocal()}while(more)}
    catch(e){toast(e?.say||'共有へ送れませんでした。つながると自動で送ります');setTimeout(()=>SYNC.push(),15000)}finally{busy=false}}};
-  db.doc('config/lab').onSnapshot(s=>{const d=s.data();if(!d?.cfg?.kinds)return;const c=JSON.stringify({cfg:d.cfg,seq:d.seq});if(c===cfgSent)return;cfgSent=c;S.cfg=d.cfg;S.seq=Math.max(S.seq,+d.seq||1);saveLocal();fillOpts();if(page=='admin')renderAdmin();else render()},()=>{});
+  db.doc('config/lab').onSnapshot(s=>{const d=s.data();if(!cfgSeen&&!s.metadata?.fromCache){cfgSeen=true;setTimeout(()=>SYNC.push(),0)}if(!d?.cfg?.kinds)return;const c=JSON.stringify({cfg:d.cfg,seq:d.seq});if(c===cfgSent)return;cfgSent=c;S.cfg=d.cfg;if(upCfg(S.cfg))setTimeout(()=>SYNC.push(),0);S.seq=Math.max(S.seq,+d.seq||1);saveLocal();fillOpts();if(page=='admin')renderAdmin();else render()},()=>{});
   const apply=async q=>{let n=0,bad=0;for(const c of q.docChanges()){const id=c.doc.id;
     if(c.type==='removed'){if(!sent.has(id))continue;S.orders=S.orders.filter(o=>o.k!==id);S.done=S.done.filter(o=>o.k!==id);sent.delete(id);n++;continue}
     let v;try{v=await dec(key,c.doc.data())}catch(e){bad++;continue}if(!v?.o||!['orders','done'].includes(v.l))continue;
