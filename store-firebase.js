@@ -24,6 +24,9 @@ let auth, diagFn = null;
 async function cloudDB(cfg) {
   await ZAIKO.addScript('firebase-app-compat.js'); await Promise.all([ZAIKO.addScript('firebase-auth-compat.js'), ZAIKO.addScript('firebase-firestore-compat.js')]);
   const app = firebase.initializeApp(cfg); auth = app.auth(); const fs = app.firestore();
+  /* 院内のプロキシやセキュリティソフトで常時接続が止められる環境向け。つながらないときアプリが自動でオンにする */
+  let lp = false; try { lp = localStorage.getItem('zaiko.lp') === '1'; } catch {}
+  if (lp) fs.settings({ experimentalForceLongPolling: true, merge: true });
   const em = window.FIREBASE_EMULATOR; if (em) { auth.useEmulator('http://' + em.auth, { disableWarnings: true }); fs.useEmulator(...em.fs); }
   await fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
   await login(auth);
@@ -38,5 +41,5 @@ async function cloudDB(cfg) {
     catch (e) { const c = e?.code || ''; return ({ 'permission-denied': 'Firestoreのルールで許可されていません。firestore.rules のメールアドレスが、ログインした共用アカウントと同じか確認してください。', 'not-found': 'Firestoreのデータベースが見つかりません。Firebaseの画面で Firestore Database を作成してください。', 'failed-precondition': 'Firestoreのデータベースが見つかりません。Firebaseの画面で Firestore Database を作成してください。', unavailable: 'Firestoreに届きません。Firestore Database が作成済みか、院内のネットワーク（プロキシ・セキュリティソフト）で通信が止められていないか確認してください。', timeout: 'Firestoreから15秒たっても応答がありません。Firestore Database が作成済みか、院内のネットワークで通信が止められていないか確認してください。', unauthenticated: 'ログインし直してください。' })[c] || ('原因：' + c + ' ' + (e?.message || '')).slice(0, 200); } };
   return { doc: p => doc(fs.doc(p)), collection: c => col(fs.collection(c)), transact };
 }
-(window.ZAIKO_STORES ??= {}).firebase = { label: 'クラウド（Firebase）。ログインした全端末で共有', short: 'クラウドで共有中', shared: true, open: cloudDB, logout: async () => { await auth?.signOut(); }, diag: () => diagFn ? diagFn() : Promise.resolve('') };
+(window.ZAIKO_STORES ??= {}).firebase = { get longPolling() { try { return localStorage.getItem('zaiko.lp') === '1'; } catch { return false; } }, label: 'クラウド（Firebase）。ログインした全端末で共有', short: 'クラウドで共有中', shared: true, open: cloudDB, logout: async () => { await auth?.signOut(); }, diag: () => diagFn ? diagFn() : Promise.resolve('') };
 })();
