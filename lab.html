@@ -22,6 +22,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .emb header{background:var(--card);color:var(--ink);border-bottom:3px solid var(--hc,var(--blue));padding:8px 12px}
 .emb header h1{font-size:18px}.emb #clock{display:none}.emb .hb{background:var(--line);color:var(--ink)}.emb .hb.on{background:var(--amb);color:#111}
 .emb #q{border:1px solid var(--line);background:var(--bg);color:var(--ink)}.emb .note{display:none}
+.use{margin:8px 0;padding:8px;border:1px dashed var(--line);border-radius:10px;font-size:14px}.use b{display:block;margin-bottom:4px}
+.uchip{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 4px 2px 10px;margin:0 4px 4px 0}.uchip button{min-height:32px;width:32px;padding:0;background:none;color:var(--red)}
+.uadd{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.uadd select{flex:1 1 180px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.uadd input{width:72px;height:40px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--bg);color:var(--ink)}.uadd button{min-height:40px;background:var(--blue);color:#fff;font-weight:700}
 .cxl{background:none;border:1px solid var(--red);color:var(--red);font-size:14px;min-height:40px}.cxl.sure{background:var(--red);color:#fff}
 .ra{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .tag.cx{background:#5b6068}
@@ -229,6 +232,7 @@ form .w{grid-column:1/-1}
 <div id="tcHint" class="hint" hidden>タップで ①支台歯（緑）→ ポンティック（青）→ 解除</div>
 <div class="dq" style="margin-top:6px"><button type="button" data-j="U">上顎全体</button><button type="button" data-j="L">下顎全体</button><button type="button" data-j="C">クリア</button></div></div>
 <label>シェード<select id="f_shade"></select></label>
+<label>材料の分類<select id="f_cat"></select></label>
 <label>材料<select id="f_mat"></select></label>
 <label class="w">完成希望日（セット日）<input id="f_due" type="datetime-local" required></label>
 <div class="w dq" id="dq"></div>
@@ -299,6 +303,7 @@ function card(o,full){const s=ST[o.st];return`<article class="card${o.urg?' urg'
 <dl><dt>患者</dt><dd>${esc(o.name)} 様${o.pid?`<small style="color:var(--sub);font-weight:400">（ID ${esc(o.pid)}）</small>`:''}</dd><dt>納期</dt><dd>${fmt(o.due)}</dd><dt>部位</dt><dd>${esc(o.site)}</dd>${full?`<dt>シェード</dt><dd>${esc(o.shade)}</dd><dt>材料</dt><dd>${esc(o.mat)}</dd>`:''}</dl>
 ${o.memo&&full?`<div class="memo">📝 ${esc(o.memo)}</div>`:''}
 ${o.st=='prep'?`<div class="steps">${o.steps.map((x,i)=>`<label class="${x.ok?'ok':''}"><input type="checkbox" data-x="${i}" ${x.ok?'checked':''}>${esc(x.n)}</label>`).join('')}</div>`:''}
+${o.st!='new'?useBox(o):''}
 <div class="act">${o.st!='new'?'<button class="bk" data-a="back">戻す</button>':''}<button class="go" data-a="go">${s.go}</button></div></article>`}
 const sortO=(a,b)=>(b.urg-a.urg)||a.due-b.due;
 function renderLab(){
@@ -407,7 +412,7 @@ function renderRecv(){const now=Date.now(),P=[['today','今日',sod(now)],['d7',
  $('rsum').textContent=`${l.filter(o=>!o.cancel).length}件・納期遅れ ${l.filter(o=>!o.cancel&&o.end>o.due).length}件${l.some(o=>o.cancel)?`・キャンセル ${l.filter(o=>o.cancel).length}件`:''}`;
  let last='';$('rlist').innerHTML=l.map(o=>{const d=md(o.end),h=d!=last?`<div class="grp">${d}</div>`:'',lt=!o.cancel&&o.end>o.due;last=d;
   return h+`<details class="rd"><summary><span class="num">No.${o.id}</span><b>${esc(o.kind)}</b><span>${esc(o.name)} 様・${esc(o.site)}</span>${o.cancel?'<span class="tag cx">キャンセル</span>':lt?'<span class="tag">納期遅れ</span>':''}<span class="rt">${new Date(o.end).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})} ${o.cancel?'キャンセル':'受取'}</span></summary>
-  <dl><dt>患者ID</dt><dd>${esc(o.pid||'—')}</dd><dt>シェード</dt><dd>${esc(o.shade)}</dd><dt>材料</dt><dd>${esc(o.mat)}</dd><dt>受付</dt><dd>${fmt(o.at)}</dd><dt>納期</dt><dd>${fmt(o.due)}</dd><dt>受取</dt><dd>${fmt(o.end)}</dd><dt>製作日数</dt><dd>${((o.end-o.at)/D).toFixed(1)}日</dd><dt>工程</dt><dd>${o.steps.map(x=>esc(x.n)).join(' → ')}</dd>${o.memo?`<dt>備考</dt><dd>${esc(o.memo)}</dd>`:''}</dl></details>`}).join('')||'<div class="empty">該当なし</div>'}
+  <dl><dt>患者ID</dt><dd>${esc(o.pid||'—')}</dd><dt>シェード</dt><dd>${esc(o.shade)}</dd><dt>材料</dt><dd>${esc(o.mat)}</dd><dt>受付</dt><dd>${fmt(o.at)}</dd><dt>納期</dt><dd>${fmt(o.due)}</dd><dt>受取</dt><dd>${fmt(o.end)}</dd><dt>製作日数</dt><dd>${((o.end-o.at)/D).toFixed(1)}日</dd>${o.use?.length?`<dt>使った材料</dt><dd>${esc(useTxt(o))}</dd>`:''}<dt>工程</dt><dd>${o.steps.map(x=>esc(x.n)).join(' → ')}</dd>${o.memo?`<dt>備考</dt><dd>${esc(o.memo)}</dd>`:''}</dl></details>`}).join('')||'<div class="empty">該当なし</div>'}
 $('recv').addEventListener('click',e=>{const b=e.target.closest('[data-rf]');if(b){rf=b.dataset.rf;render()}});
 /* 管理者：データの確認と出力 */
 let dset='orders',dper='all';
@@ -420,8 +425,8 @@ function dataset(){const O=S.orders.filter(o=>inPer(o.at)),A=[...O,...S.done.fil
  const BH=['No','患者名','患者ID','技工物','部位','歯数','シェード','材料','至急','受付日時','納期'],base=o=>[o.id,o.name,o.pid||'',o.kind,o.site,units(o.site),o.shade,o.mat,o.urg?'○':'',ymd(o.at),ymd(o.due)];
  const grp=(names,key)=>{A.forEach(o=>names.includes(key(o))||names.push(key(o)));return names.map(n=>{const l=A.filter(o=>key(o)==n),d=l.filter(o=>o.end&&!o.cancel),c=l.filter(o=>o.cancel).length;return[n,l.length,l.length-d.length-c,d.length,c,l.filter(o=>!o.cancel).reduce((a,x)=>a+units(x.site),0),avg(d),d.filter(x=>x.end>x.due).length]}).filter(r=>r[1])};
  const GH=['受付件数','進行中','完了','キャンセル','歯数合計','平均製作日数','納期遅れ'];
- if(dset=='orders')return{t:'進行中の依頼',h:['状態',...BH,'備考'],r:O.sort((a,b)=>a.due-b.due).map(o=>[ST[o.st].n,...base(o),o.memo])};
- if(dset=='done')return{t:'受取済み',h:['区分',...BH,'受取日時','製作日数','納期遅れ','備考'],r:Dn.map(o=>[o.cancel?'キャンセル':'受取',...base(o),ymd(o.end),o.cancel?'':((o.end-o.at)/D).toFixed(1),!o.cancel&&o.end>o.due?'○':'',o.memo])};
+ if(dset=='orders')return{t:'進行中の依頼',h:['状態',...BH,'使った材料','備考'],r:O.sort((a,b)=>a.due-b.due).map(o=>[ST[o.st].n,...base(o),useTxt(o),o.memo])};
+ if(dset=='done')return{t:'受取済み',h:['区分',...BH,'受取日時','製作日数','納期遅れ','使った材料','備考'],r:Dn.map(o=>[o.cancel?'キャンセル':'受取',...base(o),ymd(o.end),o.cancel?'':((o.end-o.at)/D).toFixed(1),!o.cancel&&o.end>o.due?'○':'',useTxt(o),o.memo])};
  if(dset=='kind')return{t:'技工物別集計',h:['技工物',...GH],r:grp(S.cfg.kinds.map(k=>k.n),o=>o.kind)};
  if(dset=='mat')return{t:'材料別集計',h:['材料',...GH],r:grp(S.cfg.mats.slice(),o=>o.mat)};
  const mk=o=>{const d=new Date(o.at);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'};
@@ -462,14 +467,31 @@ $('ersList').addEventListener('click',e=>{const b=e.target.closest('[data-ers]')
 function matChoices(cur){const lk=S.cfg.matLink||{},used=new Set(Object.values(lk)),own=S.cfg.mats.map(x=>[x,x]),inv=(INV||[]).filter(i=>!used.has(i.id)&&!S.cfg.mats.includes(invLabel(i))).map(i=>['id:'+i.id,invLabel(i)]);
  const has=[...own,...inv].some(([v])=>v==cur),o=([v,t])=>`<option value="${esc(v)}" ${v==cur?'selected':''}>${esc(t)}</option>`;
  return`<option value="">指定なし</option>${own.map(o).join('')}${inv.length?`<optgroup label="在庫帳から">${inv.map(o).join('')}</optgroup>`:''}${cur&&!has?`<option value="${esc(cur)}" selected>（今は選べない材料）</option>`:''}`}
-function matDefault(){const m=KO($('f_kind').value)?.m;if(m&&[...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
+function matDefault(){const m=KO($('f_kind').value)?.m;if(!m)return;const x=matList().find(x=>x.v==m);if(x&&$('f_cat').value&&$('f_cat').value!=x.c){$('f_cat').value=x.c;matOpts(m)}if([...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
+/* 使った材料の記録（依頼ごと）。在庫の数は変えず、記録だけを残す */
+const useTxt=o=>(o.use||[]).map(u=>`${u.name}×${u.q}${u.unit||''}`).join('、');
+function useBox(o){const L=matList(),def=o.matId?'id:'+o.matId:L.find(x=>x.t==o.mat)?.v||'';
+ return`<div class="use"><b>使った材料</b>${(o.use||[]).map((u,j)=>`<span class="uchip">${esc(u.name)} ×${esc(u.q)}${esc(u.unit||'')}<button data-udel="${j}" aria-label="${esc(u.name)}の記録を消す">×</button></span>`).join('')||'<span class="hint">まだ記録がありません</span>'}
+ <div class="uadd"><select data-uitem aria-label="使った材料">${groupOpts(L,def)}</select><input data-uq type="number" min="0" step="0.1" value="1" inputmode="decimal" aria-label="数"><button data-uadd>記録</button></div></div>`}
+$('lab').addEventListener('click',e=>{const a=e.target.closest('[data-uadd]'),d=e.target.closest('[data-udel]');if(!a&&!d)return;e.stopPropagation();const c=e.target.closest('.card'),o=S.orders.find(x=>x.id==c.dataset.id);if(!o)return;
+ if(d){push();o.use.splice(+d.dataset.udel,1);save();return render()}
+ const v=c.querySelector('[data-uitem]').value,q=+c.querySelector('[data-uq]').value,x=matList().find(x=>x.v==v);if(!x)return toast('材料を選んでください');if(!(q>0))return toast('数は0より大きくしてください');
+ push();(o.use??=[]).push({id:x.id,name:x.t,q:Math.round(q*100)/100,unit:x.unit,cat:x.c,at:Date.now()});save();render();toast(`${x.t} ×${q} を記録しました`)},true);
 /* 在庫帳との連動（統合版で親ページから品目を受け取る） */
 const matId=()=>{const v=$('f_mat').value;return v.startsWith('id:')?v.slice(3):(S.cfg.matLink||{})[v]||''};
 const matName=()=>{const id=matId();if(id){const i=INV?.find(x=>x.id==id);return i?invLabel(i):''}return $('f_mat').value};
-function matOpts(m){const lk=S.cfg.matLink||{},own=S.cfg.mats;let h=own.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
- if(INV?.length){const used=new Set(Object.values(lk)),rest=INV.filter(i=>!used.has(i.id)&&!own.includes(invLabel(i)));if(rest.length)h+='<optgroup label="在庫帳から選ぶ">'+rest.map(i=>`<option value="id:${esc(i.id)}">${esc(invLabel(i))}</option>`).join('')+'</optgroup>'}
- $('f_mat').innerHTML=h;if([...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
-let invK='';addEventListener('message',e=>{if(parent===window||e.source!==parent)return;const d=e.data||{};if(d.type==='zaiko-items'&&Array.isArray(d.items)){const n=JSON.stringify(d.items);if(n===invK)return;invK=n;INV=d.items.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string');fillOpts();if(page=='admin')renderAdmin()}});
+/* 材料の選択肢。在庫帳の分類ごとにまとめ、「材料の分類」で絞り込む */
+var INVC=[],OWNCAT='技工指示の材料（在庫帳にない）';
+function matList(){const lk=S.cfg.matLink||{},used=new Set(Object.values(lk)),byId=id=>(INV||[]).find(i=>i.id==id);
+ const own=S.cfg.mats.map(x=>{const i=lk[x]&&byId(lk[x]);return{v:x,t:x,c:i?i.cat||'その他':OWNCAT,id:i?i.id:'',unit:i?.unit||''}});
+ const inv=(INV||[]).filter(i=>!used.has(i.id)&&!S.cfg.mats.includes(invLabel(i))).map(i=>({v:'id:'+i.id,t:invLabel(i),c:i.cat||'その他',id:i.id,unit:i.unit||''}));return[...own,...inv]}
+function catOrder(c){const k=INVC.indexOf(c);return c==OWNCAT?1e6:k<0?1e5:k}
+function catsOf(L){return[...new Set(L.map(x=>x.c))].sort((a,b)=>catOrder(a)-catOrder(b))}
+function groupOpts(L,cur){return catsOf(L).map(c=>`<optgroup label="${esc(c)}">${L.filter(x=>x.c==c).map(x=>`<option value="${esc(x.v)}" ${x.v==cur?'selected':''}>${esc(x.t)}</option>`).join('')}</optgroup>`).join('')}
+function matOpts(m){const L=matList(),cs=catsOf(L),cc=$('f_cat').value;$('f_cat').innerHTML='<option value="">すべての分類</option>'+cs.map(c=>`<option ${c==cc?'selected':''}>${esc(c)}</option>`).join('');
+ const v=$('f_cat').value,F=v?L.filter(x=>x.c==v):L;$('f_mat').innerHTML='<option value="">（材料なし）</option>'+groupOpts(F,m);if([...$('f_mat').options].some(o=>o.value==m))$('f_mat').value=m}
+$('f_cat').onchange=()=>matOpts($('f_mat').value);
+let invK='';addEventListener('message',e=>{if(parent===window||e.source!==parent)return;const d=e.data||{};if(d.type==='zaiko-items'&&Array.isArray(d.items)){const n=JSON.stringify([d.items,d.cats]);if(n===invK)return;invK=n;INVC=Array.isArray(d.cats)?d.cats.map(String):[];INV=d.items.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string');fillOpts();if(page=='admin')renderAdmin()}});
 if(parent!==window)parent.postMessage({type:'lab-ready'},'*');
 function renderInv(){const b=$('invAdd'),lk=S.cfg.matLink||{},used=new Set(Object.values(lk)),rest=(INV||[]).filter(i=>!used.has(i.id)&&!S.cfg.mats.includes(invLabel(i)));b.hidden=!INV?.length;b.style.display=INV?.length?'flex':'none';
  $('invSel').innerHTML=rest.length?rest.map(i=>`<option value="${esc(i.id)}">${esc((i.cat?i.cat+'｜':'')+invLabel(i))}</option>`).join(''):'<option value="">追加できる品目はありません</option>';$('invBtn').disabled=!rest.length}
