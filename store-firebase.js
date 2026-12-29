@@ -20,7 +20,7 @@ function login(auth) {
     });
   });
 }
-let auth;
+let auth, diagFn = null;
 async function cloudDB(cfg) {
   await ZAIKO.addScript('firebase-app-compat.js'); await Promise.all([ZAIKO.addScript('firebase-auth-compat.js'), ZAIKO.addScript('firebase-firestore-compat.js')]);
   const app = firebase.initializeApp(cfg); auth = app.auth(); const fs = app.firestore();
@@ -33,7 +33,10 @@ async function cloudDB(cfg) {
   const col = q => ({ doc: id => doc(id ? q.doc(id) : q.doc()), where: (...x) => col(q.where(...x)), orderBy: (...x) => col(q.orderBy(...x)), limit: n => col(q.limit(n)), get: () => q.get().catch(e => { throw bad(e); }), onSnapshot: (a, b) => q.onSnapshot(a, e => b?.(bad(e))) });
   /* 2台が同時に同じ材料を動かしても数が狂わないよう、必ずサーバーの最新値から計算する */
   const transact = async (p, fn) => { online(); try { return await fs.runTransaction(async t => { const r = fs.doc(p), d = (await t.get(r)).data(); if (!d?.name) throw { say: 'この材料は削除されています。' }; const u = plain(fn(plain(d))); t.set(r, u, { merge: true }); return { ...d, ...u }; }); } catch (e) { throw bad(e); } };
+  /* つながらないときの原因調べ。サーバーへ直接1件読みに行き、失敗の理由を返す */
+  diagFn = async () => { if (!navigator.onLine) return 'この端末がオフラインです。'; try { await Promise.race([fs.doc('config/main').get({ source: 'server' }), new Promise((_, n) => setTimeout(() => n({ code: 'timeout' }), 15000))]); return ''; }
+    catch (e) { const c = e?.code || ''; return ({ 'permission-denied': 'Firestoreのルールで許可されていません。firestore.rules のメールアドレスが、ログインした共用アカウントと同じか確認してください。', 'not-found': 'Firestoreのデータベースが見つかりません。Firebaseの画面で Firestore Database を作成してください。', 'failed-precondition': 'Firestoreのデータベースが見つかりません。Firebaseの画面で Firestore Database を作成してください。', unavailable: 'Firestoreに届きません。Firestore Database が作成済みか、院内のネットワーク（プロキシ・セキュリティソフト）で通信が止められていないか確認してください。', timeout: 'Firestoreから15秒たっても応答がありません。Firestore Database が作成済みか、院内のネットワークで通信が止められていないか確認してください。', unauthenticated: 'ログインし直してください。' })[c] || ('原因：' + c + ' ' + (e?.message || '')).slice(0, 200); } };
   return { doc: p => doc(fs.doc(p)), collection: c => col(fs.collection(c)), transact };
 }
-(window.ZAIKO_STORES ??= {}).firebase = { label: 'クラウド（Firebase）。ログインした全端末で共有', short: 'クラウドで共有中', shared: true, open: cloudDB, logout: async () => { await auth?.signOut(); } };
+(window.ZAIKO_STORES ??= {}).firebase = { label: 'クラウド（Firebase）。ログインした全端末で共有', short: 'クラウドで共有中', shared: true, open: cloudDB, logout: async () => { await auth?.signOut(); }, diag: () => diagFn ? diagFn() : Promise.resolve('') };
 })();

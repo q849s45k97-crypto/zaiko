@@ -802,7 +802,7 @@ async function start(s){
  claude.use('sample').then(async x=>{sample=x;const l=x&&await x.limits().catch(()=>null);canAI=!!l?.images;canWeb=!!l?.webSearch;draw()});
  db=await claude.use('db');
  if(!db){note('保存先につながりません。設定（config.js）と通信を確認してください。');$('view').textContent='';return}
- const t=setTimeout(()=>note('通信に時間がかかっています。表示が古い場合があります。'),10000);
+ const t=setTimeout(async()=>{note('通信に時間がかかっています。原因を調べています…');const r=await window.zaikoApp?.diag?.().catch(()=>'');if(!loaded)note(r?'つながりません。'+r:'通信に時間がかかっています。表示が古い場合があります。')},10000);
  const dead=e=>{clearTimeout(t);loaded=false;note(e?.say||'接続が切れました。アプリを開き直してください。')};
  db.collection('items').onSnapshot(q=>{rawI=q.docs.map(d=>({...d.data(),id:d.id}));remap();
   if(!q.metadata.fromCache){loaded=true;clearTimeout(t);note('')}draw();restore();if(!q.metadata.fromCache){autoSnap();checkLocal()}},dead);
